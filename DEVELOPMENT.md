@@ -18,7 +18,8 @@ CI is the build signal — a push succeeding is not the same as the build passin
 - **Updater/link targets:** `Updater.REPO` / `Updater.API_LATEST` / `Updater.APK_URL` / `Updater.RELEASES_PAGE` and `OverlayService.RELEASES_URL` all point at `ChosunEngineering/tft-overlay` only. Upstream `RvxDevLV/tft-overlay` (MIT) credit stays in `LICENSE` / `README.md`. A 404 from `/releases/latest` (no published Release yet — CI only uploads the debug APK artifact) is reported through `CheckCallback.onNoRelease()` instead of an error dialog.
 - **App ID:** installs as `com.chosunengineering.tftoverlay`, so it never clashes with the upstream app. The Java package / `namespace` stays `com.xanfiend.tftoverlay`. Never hard-code the app ID: use `getPackageName()`. From adb, name the activity in full: `com.chosunengineering.tftoverlay/com.xanfiend.tftoverlay.MainActivity`.
 - **Version:** `versionName` / `versionCode` in `app/build.gradle` are the only place to bump. `OverlayService.APP_VERSION` and the launch screen read them through `BuildConfig`.
-- **Signing:** the four repo secrets (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`) turn a push to `main` into a signed release build and a published Release. Setup: `scripts/setup_signing.ps1` on Windows, or by hand with `docs/서명키_등록_안내.md`. A single secret, `SIGNING_KEY` (`<password>.<keystore as base64>`, made on a phone), works in place of the four; `scripts/signing_env.sh` unpacks either and refuses both at once. With the same values in the environment, debug builds use that key too. Pull requests build both with a throwaway key as a check.
+- **Test APK:** `test-apk.yml` builds `tft-scryer-test.apk` (version name ends in `-test`) for every pull request and keeps it as an artifact for 30 days. It has read-only access and no secrets, so it can never publish. Each one is signed with a one-off debug key, so remove the previous test build before installing the next.
+- **Signing:** the four repo secrets (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`) turn a push to `main` into a signed release build and a published Release. Setup: `scripts/setup_signing.ps1` on Windows, or by hand with `docs/서명키_등록_안내.md`. A single secret, `SIGNING_KEY` (`<password>.<keystore as base64>`, made on a phone), works in place of the four; `scripts/signing_env.sh` unpacks either and refuses both at once. With the same values in the environment, debug builds use that key too. Only `main` publishes: running `build.yml` by hand on another branch gives a signed APK as an artifact and nothing public. Pull requests build both with a throwaway key as a check.
 - **UI Koreanization:** all UI is programmatic Java, so labels use `Loc.t(english, korean)` (`Loc.ko()` = device language is Korean). English stays the fallback, so non-Korean devices and English unit tests are unchanged. Android-rendered strings (app label, accessibility description) are localized in `res/values-ko/strings.xml`; the manifest label is `@string/app_name`.
 - **Set 19 status (Phase 4):** `data/setdata.json` + `SetData.java` now carry verified Set 19 "Prismatic Tour" — 94 champions in an 8-row table (empty 6-cost row, 4 seven-cost units at index 7 with bag size 9), both Akali variants as distinct keys (`Akali (K/DA)` / `Akali (True Damage)`; CDragon ko_kr name `아칼리` shared, popup trait context disambiguates), 94-name `koChamps`, the verified 32-champion `unlockable` flag table, Set 19 XP table (2/2/6/10/20/36/60/68/68) and 50 CDragon traits. Editorial tables (`ChampItemData` BIS/carry tiers, `AugmentData` S/A/B/C ratings, `ThreatData` roles/AoE/AP-AD) are intentionally EMPTY until verified Set 19 sources exist — BUILDS/COACH/AUGMENTS/POSITION show a "not loaded yet" notice instead of stale Set 18 advice. Pool/RollMath treat 7-cost as unlock-only (no normal shop odds) and do not simulate unlock-state odds modifiers yet (documented in `SetData.UNLOCKABLE`). Remaining: real-device OCR calibration, verified Set 19 BIS builds / augment tiers / positioning roles.
 
@@ -27,13 +28,21 @@ CI is the build signal — a push succeeding is not the same as the build passin
 ```
 app/src/main/java/com/xanfiend/tftoverlay/
   OverlayService.java   — all overlay UI and scan state machine (~4 000 LOC)
+  Kit.java              — the one place for colors, text sizes, buttons and icons. New screens use only this.
+  SideList.java         — the always-on list beside the board + the card for one champion
+  ListSpot.java         — pure math: where the list starts and how many rows fit
+  Deck.java             — the deck the player picked before the game (prefs file `tft_deck`)
+  DeckPage.java         — deck overview, champion picker and editor; shared by the app and the overlay
+  Reference.java        — item recipes, traits, early game, positioning; shared by the app and the overlay
+  SettingsTab.java      — list size, rows, window width, opacity, auto-close
+  Changelog.java        — release notes shown in the app
   Pool.java             — SharedPreferences-backed pool state + pure math helpers
   ScreenScanner.java    — ML Kit OCR passes (shop / popup / bench)
   TFTAccessibilityService.java — takeScreenshot + dispatchGesture
   SetData.java          — champion names + pool sizes per cost tier (BUNDLED FALLBACK; per-set fields are non-final, overwritten by RemoteData at startup)
   RemoteData.java       — remote set-data sync: pulls data/setdata.json from GitHub on launch, caches to disk, falls back to bundled
   AugmentData.java      — augment tier ratings + comp tags
-  ItemData.java         — 9-component combination matrix
+  ItemData.java         — 10-component combination matrix (55 recipes, Set 19) with Korean names
   TraitData.java        — trait breakpoints
   ChampionTemplates.java — cosine-signature Visual ID templates
   ChampItemData.java     — champion-to-item mapping + carry→comp/tier (BUILDS tab + COACH); update PATCH each patch
@@ -43,7 +52,7 @@ app/src/main/java/com/xanfiend/tftoverlay/
   ThreatData.java        — per-champ positioning role (FRONT/BACK/FLANK); meta-stable, per-SET refresh not per-patch
   RollMath.java          — hit-probability tables
   DeviceIntegrity.java   — passive root/emulator heuristics; SETUP heads-up only (never blocks, never reports)
-  MainActivity.java      — permission screen + changelog (add an entry when versionName is bumped). CHANGELOG ENTRIES STAY GENERAL: describe the user-facing benefit only, never the implementation (no scan internals, OCR/health-bar/template/snapshot mechanics, crop zones, timings, coordinates, color thresholds, build-hardening specifics). Same rule for the README "Changelog" section + GitHub release notes. Keeps the "secret sauce" out of a public, decompilable APK and off the repo front page — anti-clone + anti-tamper. The DETAILED per-version record is preserved in GIT HISTORY (README.md / MainActivity.java before the v1.99.11–12 generalization) — that's our debug reference; retrieve via `git show <old-rev>:README.md`. Do not re-leak it into a tracked file.
+  MainActivity.java      — first screen, deck, reference pages, privacy and license. Release notes live in Changelog.java (add an entry when versionName is bumped). CHANGELOG ENTRIES STAY GENERAL: describe the user-facing benefit only, never the implementation (no scan internals, OCR/health-bar/template/snapshot mechanics, crop zones, timings, coordinates, color thresholds, build-hardening specifics). Same rule for the README "Changelog" section + GitHub release notes. Keeps the "secret sauce" out of a public, decompilable APK and off the repo front page — anti-clone + anti-tamper. The DETAILED per-version record is preserved in GIT HISTORY (README.md / MainActivity.java before the v1.99.11–12 generalization) — that's our debug reference; retrieve via `git show <old-rev>:README.md`. Do not re-leak it into a tracked file.
   ScanPermActivity.java  — MediaProjection fallback (API < 30)
   ImageScanActivity.java — dev: pick a saved screenshot, run the scan pipeline on it (no TFT needed)
 ```
@@ -59,6 +68,12 @@ Since v1.86 a new set does **not** require an APK. Edit `data/setdata.json`, pus
 - Dev tooling: `scripts/gen_setdata.py --from-cdragon` regenerates the JSON from CommunityDragon (carries over `size`/`gods`, which CDragon doesn't publish); `--validate` checks it against the same rules `RemoteData.validate()` enforces (run before committing). CDragon is a **dev-time** source only — never a runtime dependency.
 - Schema: `{version, setName, patch, size[6], gods[], champs[6][], koChamps[6][]?}` — `champs[0]` empty, `champs[1..5]` per cost tier, all non-empty. Optional `koChamps` mirrors `champs` index-for-index with Korean names (absent/malformed tables are ignored, never fatal). Bad/short payloads are rejected, never overwrite the set.
 - `SetData` per-set fields (`SET_NAME`, `PATCH`, `SIZE`, `CHAMPS`, `GODS`) are non-final and treated as read-only outside `RemoteData`. `Pool.invalidateData()` drops the cost cache after a swap.
+
+## Live tools are off
+
+Everything that reads the running game or taps for the player (pool and opponent tracking, odds from the screen, board scan, HUD chips, THE HUNT) sits behind `OverlayService.LIVE_TOOLS`, which is `false`. No screen or setting turns it on, on purpose: Riot's developer policy forbids live opponent tracking and acting for the player, and accounts can be banned for it. The code is kept as it was. `PoolTest.liveToolsStayOff` guards the flag.
+
+The side list and its windows are hidden while a scan or a hunt runs, so champion names in the list can never be read as shop cards.
 
 ## SharedPreferences keys (Pool.java)
 
@@ -77,16 +92,11 @@ Since v1.86 a new set does **not** require an APK. Edit `data/setdata.json`, pus
 | `econ_streak` | 0 | win/loss streak (positive=wins, negative=losses) |
 | `cfg_alpha` | 1.0 | overlay opacity |
 | `cfg_haptic` | true | vibration on |
-| `cfg_start` | 0 | 0=smart tab, 1=always grid, 2=last tab used |
-| `cfg_lasttab` | 0 | last viewed tab (mode index); used when `cfg_start`=2 |
 | `cfg_paneltimeout` | 30 | panel auto-close after N seconds idle (0=never) |
-| `cfg_compacttabs` | false | tab row shows glyphs only, no labels |
-| `cfg_panelwidth` | 96 | panel width as % of screen width |
-| `cfg_largetext` | false | +2sp on core panel text |
-| `cfg_autoscanopen` | false | quick sigil tap fires a scan instead of opening |
+| `cfg_listrows` | 0 | rows the side list shows (0=as many as fit below the shop) |
+| `cfg_listscale` | 100 | list and text size % |
+| `cfg_panelsize` | 100 | width of the detail window % |
 | `cfg_smartland` | true | after a scan, land on GOLD tab (else SETUP) |
-| `cfg_sigilscale` | 100 | floating sigil size % (80/100/125) |
-| `cfg_accent` | 0 | accent theme index (OverlayService.THEMES: 0=blood/1=void/2=abyss/3=ember) |
 | `cfg_devmode` | false | hidden dev tools (Scan From Image); unlock by tapping version label 7x |
 | `cfg_privacy_seen` | false | first-launch privacy notice acknowledged (MainActivity) |
 
@@ -110,7 +120,7 @@ Planned "AUTO-CALIBRATE FROM BOARD" button:
 ## Direction notes (decisions, so they aren't re-pitched)
 
 - Remote/auto meta-data updates for builds/comps: **declined.** No reliable on-device source for "what pros run"; hand-maintaining item metas is unwanted upkeep. COACH/BUILDS read the bundled `ChampItemData` snapshot and may go stale — accepted limitation.
-- Distribution stays GitHub-only; no ads. Automation (THE HUNT) stays. Lobby scan, planner scan and star-level detection were removed.
+- Distribution stays GitHub-only; no ads. Automation (THE HUNT) stays in the source but is switched off, see "Live tools are off". Lobby scan, planner scan and star-level detection were removed.
 - Candidate future feature: **positioning helper** (high value — positioning wins otherwise-unwinnable rounds). Depends on reading the opponent board; the evergreen/reliable part is fundamentals + rule-based counter-positioning (spread vs clump, corner the carry) keyed off slow-changing per-champ threat tags (diver/AoE/backline-access), NOT patch-specific item data.
 - Deferred (big task): auto-scan that reads **every opponent in one planning phase**.
 
@@ -144,22 +154,9 @@ injecting boolean guard:
   Calibration and teardown paths call clearInjecting() to reset it.
 ```
 
-## UI color constants (OverlayService.java)
+## UI constants (Kit.java)
 
-```java
-VOID    = 0xFF0B0709   // darkest background
-CARD    = 0xFF16100F   // card/panel bg
-EDGE    = 0xFF3A2024   // borders
-BLOOD   = 0xFF8B1A1A   // primary button bg (THEMEABLE — non-final, set by applyTheme from cfg_accent)
-BLOODL  = 0xFFC1121F   // primary button border / danger text (THEMEABLE, pairs with BLOOD)
-BONE    = 0xFFD9C9C0   // main text
-ASH     = 0xFF8A7A75   // secondary text
-DIM     = 0xFF4A3A38   // hint / footer text
-GOLD    = 0xFFC9A227   // gold accent / interest brackets
-GREEN   = 0xFF4CAF50   // win streak / positive
-```
-
-`box(bg, radius, border, stroke)` — returns a `GradientDrawable`; used everywhere for buttons and cards.
+`Kit.BASE` window, `RAISED` cards and buttons, `LINE` borders, `TEXT` / `SUB` text, `WARN` warnings, `GOOD` something switched on, `COST[]` champion cost colors. A filled white shape marks the one thing to look at. Text is never below 12 sp-equivalent and touch targets are at least 44 dp; tablets get everything 1.2 times larger.
 
 ## Version history (recent)
 

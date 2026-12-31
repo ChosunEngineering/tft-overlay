@@ -159,51 +159,27 @@ public class Pool {
     // source of truth and is what teaches the sprites. On by default.
     public boolean getVisualId()         { return p.getBoolean("cfg_visualid", true); }
     public void    setVisualId(boolean s){ p.edit().putBoolean("cfg_visualid", s).apply(); }
-    // 0 = smart (board if pool non-empty, else grid), 1 = always grid, 2 = last tab used
-    public int  getStartTab()      { return p.getInt("cfg_start", 0); }
-    public void setStartTab(int t) { p.edit().putInt("cfg_start", t).apply(); }
-    // last tab the user viewed (a mode index); used when getStartTab()==2 so the
-    // overlay reopens where you left off instead of jumping to smart/grid
-    public int  getLastTab()       { return p.getInt("cfg_lasttab", 0); }
-    public void setLastTab(int m)  { p.edit().putInt("cfg_lasttab", m).apply(); }
     // panel auto-dismiss: seconds of inactivity before the panel closes itself.
     // 0 = never, otherwise the planning phase length (15s quick / 30s default).
     public int  getPanelTimeout()       { return p.getInt("cfg_paneltimeout", 30); }
     public void setPanelTimeout(int s)  { p.edit().putInt("cfg_paneltimeout", s).apply(); }
-    // compact tab row: show only the glyph icon, no text label below it —
-    // saves ~25px panel height and keeps the tab row unobtrusive
-    public boolean getCompactTabs()         { return p.getBoolean("cfg_compacttabs", false); }
-    public void    setCompactTabs(boolean v){ p.edit().putBoolean("cfg_compacttabs", v).apply(); }
-    // panel width as a percentage of screen width (96 = default full-bleed)
-    public int  getPanelWidthPct()      { return p.getInt("cfg_panelwidth", 96); }
-    public void setPanelWidthPct(int w) { p.edit().putInt("cfg_panelwidth", w).apply(); }
-    // panel height as a percentage of screen height (86 = default tall)
-    public int  getPanelHeightPct()      { return p.getInt("cfg_panelheight", 86); }
-    public void setPanelHeightPct(int v) { p.edit().putInt("cfg_panelheight", v).apply(); }
-    // panel anchor: 0 = middle, 1 = top, 2 = bottom — with a half-height panel
-    // this keeps the shop or the board visible while the panel is open
-    public int  getPanelAnchor()      { return p.getInt("cfg_panelanchor", 0); }
-    public void setPanelAnchor(int a) { p.edit().putInt("cfg_panelanchor", a).apply(); }
-    // large text: bump core panel text by +2sp for easier reading mid-game
-    public boolean getLargeText()         { return p.getBoolean("cfg_largetext", false); }
-    public void    setLargeText(boolean v){ p.edit().putBoolean("cfg_largetext", v).apply(); }
-    // auto-scan on open: a quick sigil tap fires a gold/level scan instead of
-    // just opening the panel — one tap to read the screen, no SCRY tap needed.
-    // Off by default (it changes what a tap does); needs accessibility capture.
-    public boolean getAutoScanOnOpen()         { return p.getBoolean("cfg_autoscanopen", false); }
-    public void    setAutoScanOnOpen(boolean v){ p.edit().putBoolean("cfg_autoscanopen", v).apply(); }
     // smart landing: after a scan, open the tab that shows the result (GOLD)
     // instead of SETUP. On by default — it's strictly the more useful landing.
     public boolean getSmartLanding()         { return p.getBoolean("cfg_smartland", true); }
     public void    setSmartLanding(boolean v){ p.edit().putBoolean("cfg_smartland", v).apply(); }
-    // floating sigil size, as a percent (80 small / 100 normal / 125 large).
-    // Smaller obstructs less of the board; larger is easier to hit on a tablet.
-    public int  getSigilScalePct()      { return p.getInt("cfg_sigilscale", 100); }
-    public void setSigilScalePct(int s) { p.edit().putInt("cfg_sigilscale", s).apply(); }
-    // accent theme index into OverlayService.THEMES (0=blood default). Recolors
-    // the primary accent (buttons, highlights, the sigil); base + gold stay put.
-    public int  getAccentTheme()      { return p.getInt("cfg_accent", 0); }
-    public void setAccentTheme(int t) { p.edit().putInt("cfg_accent", t).apply(); }
+    // ---- side list and panel size ----
+    // 0 = as many rows as fit below the shop
+    public int  getListRows()      { return p.getInt("cfg_listrows", 0); }
+    public void setListRows(int n) { p.edit().putInt("cfg_listrows", n).apply(); }
+    public int  getListScalePct()      { return p.getInt("cfg_listscale", 100); }
+    public void setListScalePct(int v) { p.edit().putInt("cfg_listscale", v).apply(); }
+    public int  getPanelSizePct()      { return p.getInt("cfg_panelsize", 100); }
+    public void setPanelSizePct(int v) { p.edit().putInt("cfg_panelsize", v).apply(); }
+    public void clearHudPos(String... keys){
+        SharedPreferences.Editor e = p.edit();
+        for(String k : keys) e.remove(k).remove(k+"_p");
+        e.apply();
+    }
 
     // ---- in-game HUD overlay (two mini numbers: income above gold, gold-to-level above XP) ----
     public boolean getHudEnabled()         { return p.getBoolean("cfg_hud", true); }
@@ -232,21 +208,11 @@ public class Pool {
     // Pure math helpers — static for easy unit testing and use without a Pool instance.
     public static int interest(int gold)       { return Math.min(5, gold / 10); }
     public static int toNextBracket(int gold)  { return (gold / 10 + 1) * 10 - gold; }
-    // Streak gold is asymmetric in live TFT:
-    //   win streaks:  +1 at 3-4 wins, +2 at 5, +3 at 6+
-    //   loss streaks: +1 at 2-3 losses, +2 at 4, +3 at 5+
+    // Streak gold is the same for wins and losses: +1 at 3-4, +2 at 5, +3 at 6+.
+    // (wiki.leagueoflegends.com TFT:Gold and metabot.gg economy guide, 2026-12.)
     public static int streakBonus(int streak)  {
-        if (streak > 0) {
-            if (streak >= 6) return 3;
-            if (streak >= 5) return 2;
-            if (streak >= 3) return 1;
-            return 0;
-        }
-        int abs = -streak;
-        if (abs >= 5) return 3;
-        if (abs >= 4) return 2;
-        if (abs >= 2) return 1;
-        return 0;
+        int n = Math.abs(streak);
+        return n >= 6 ? 3 : n == 5 ? 2 : n >= 3 ? 1 : 0;
     }
     // Expected income next round, assuming the current streak holds.
     // Winning a PvP round also pays +1g, so a held win streak includes it.

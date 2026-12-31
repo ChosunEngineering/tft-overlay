@@ -254,7 +254,8 @@ public final class Updater {
     /** true when a > b, comparing dotted numeric versions like 1.66 vs 1.7. */
     static boolean isNewer(String a, String b){
         try{
-            String[] pa = a.split("\\."), pb = b.split("\\.");
+            // a test build is named like "1.99.90-test"; compare only the numbers
+            String[] pa = a.split("-")[0].split("\\."), pb = b.split("-")[0].split("\\.");
             int n = Math.max(pa.length, pb.length);
             for(int i=0;i<n;i++){
                 int x = i<pa.length ? Integer.parseInt(pa[i].trim()) : 0;

@@ -107,25 +107,21 @@ public class PoolTest {
 
     @Test public void settingsDefaultsAndRoundTrip(){
         // defaults match the documented values
-        assertEquals("startTab default smart", 0, pool.getStartTab());
-        assertEquals("lastTab default 0", 0, pool.getLastTab());
         assertEquals("panel timeout default 30s", 30, pool.getPanelTimeout());
-        assertEquals("panel width default 96%", 96, pool.getPanelWidthPct());
-        assertFalse("compact tabs off by default", pool.getCompactTabs());
-        assertFalse("large text off by default", pool.getLargeText());
+        assertEquals("rows fit the screen by default", 0, pool.getListRows());
+        assertEquals("normal list size by default", 100, pool.getListScalePct());
+        assertEquals("normal window width by default", 100, pool.getPanelSizePct());
 
         // each persists across a fresh Pool over the same context
-        pool.setLastTab(3);
         pool.setPanelTimeout(15);
-        pool.setPanelWidthPct(60);
-        pool.setCompactTabs(true);
-        pool.setLargeText(true);
+        pool.setListRows(5);
+        pool.setListScalePct(115);
+        pool.setPanelSizePct(130);
         Pool re = new Pool(ApplicationProvider.getApplicationContext());
-        assertEquals(3, re.getLastTab());
         assertEquals(15, re.getPanelTimeout());
-        assertEquals(60, re.getPanelWidthPct());
-        assertTrue(re.getCompactTabs());
-        assertTrue(re.getLargeText());
+        assertEquals(5, re.getListRows());
+        assertEquals(115, re.getListScalePct());
+        assertEquals(130, re.getPanelSizePct());
     }
 
     @Test public void panelTimeoutOffIsZero(){
@@ -135,28 +131,23 @@ public class PoolTest {
     }
 
     @Test public void automationPrefsDefaultsAndRoundTrip(){
-        // auto-scan-on-open is opt-in (changes what a tap does); smart-landing is
-        // the better default so it's on out of the box
-        assertFalse("auto-scan off by default", pool.getAutoScanOnOpen());
         assertTrue("smart landing on by default", pool.getSmartLanding());
 
-        pool.setAutoScanOnOpen(true);
         pool.setSmartLanding(false);
         Pool re = new Pool(ApplicationProvider.getApplicationContext());
-        assertTrue(re.getAutoScanOnOpen());
         assertFalse(re.getSmartLanding());
     }
 
-    @Test public void sigilScaleDefaultsTo100AndRoundTrips(){
-        assertEquals("normal size by default", 100, pool.getSigilScalePct());
-        pool.setSigilScalePct(80);
-        assertEquals(80, new Pool(ApplicationProvider.getApplicationContext()).getSigilScalePct());
+    /** Reading the game and tapping for the player stay unreachable: Riot forbids both. */
+    @Test public void liveToolsStayOff(){
+        assertFalse(OverlayService.LIVE_TOOLS);
     }
 
-    @Test public void accentThemeDefaultsToBloodAndRoundTrips(){
-        assertEquals("blood (index 0) by default", 0, pool.getAccentTheme());
-        pool.setAccentTheme(2);
-        assertEquals(2, new Pool(ApplicationProvider.getApplicationContext()).getAccentTheme());
+    @Test public void resettingTheListPositionForgetsOnlyThatPosition(){
+        pool.setHudPos("list_x", 40); pool.setHudPos("hud_gx", 7);
+        pool.clearHudPos("list_x");
+        assertEquals("back to the default", -1, pool.getHudPos("list_x", -1));
+        assertEquals("others stay", 7, pool.getHudPos("hud_gx", -1));
     }
 
     @Test public void set19SevenCostTracksWithBagNineAndUnlockFlag(){

@@ -33,53 +33,24 @@ final class Ui {
     Ui(OverlayService s){ this.s = s; }
 
 
-    // subtle vertical gradient (lighter top, darker bottom) on every box, with a
-    // brightened pressed state so buttons visibly react to touch
-    // large-text helper: adds +2sp when the user has enabled large-text mode.
-    // Use at the most-read text: chip names, section headers, major value displays.
-    float ts(float sp){ return s.pool!=null && s.pool.getLargeText() ? sp+2f : sp; }
+    // Everything here draws with Kit's shapes, so the live tools match the other pages.
+    float ts(float sp){ return sp; }
 
     Drawable box(int c,int r,int sc,int sw){
-        GradientDrawable normal=grad(c,r,sc,sw);
-        GradientDrawable pressed=grad(shade(c,1.35f),r,sc,sw);
-        StateListDrawable sl=new StateListDrawable();
-        sl.addState(new int[]{android.R.attr.state_pressed}, pressed);
-        sl.addState(new int[]{}, normal);
-        return sl;
+        return Kit.pressable(shape(c,r,sc,sw), shape(shade(c,1.35f),r,sc,sw));
     }
-    GradientDrawable grad(int c,int r,int sc,int sw){
-        GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{shade(c,1.18f), shade(c,0.85f)});
-        g.setCornerRadius(r);
-        if(sw>0) g.setStroke(sw,sc);
-        return g;
+    private GradientDrawable shape(int c,int r,int sc,int sw){
+        return sw>0 ? s.kit().fill(c, Math.min(r,10), sc) : s.kit().fill(c, Math.min(r,10));
     }
     static int shade(int c, float f){
         int a=(c>>>24)&0xFF, r=(c>>16)&0xFF, gC=(c>>8)&0xFF, b=c&0xFF;
         r=Math.min(255,Math.round(r*f)); gC=Math.min(255,Math.round(gC*f)); b=Math.min(255,Math.round(b*f));
         return (a<<24)|(r<<16)|(gC<<8)|b;
     }
-    // section header: small diamond glyph + bold colored label + a thin rule that
-    // fades out to the right, so sections read at a glance while scrolling
     void addSecHdr(LinearLayout root, String text, int color){
-        LinearLayout h=new LinearLayout(s); h.setOrientation(LinearLayout.HORIZONTAL);
-        h.setGravity(Gravity.CENTER_VERTICAL); h.setPadding(2,12,0,7);
-        TextView t=new TextView(s); t.setText("◇ "+text);
-        t.setTextColor(color); t.setTextSize(ts(11)); t.setTypeface(null,android.graphics.Typeface.BOLD);
-        t.setLetterSpacing(0.12f);
-        t.setShadowLayer(9,0,0,color);
-        h.addView(t);
-        View rule=new View(s);
-        GradientDrawable rg=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-            new int[]{(color&0x00FFFFFF)|0x77000000, color&0x00FFFFFF});
-        LinearLayout.LayoutParams rl=new LinearLayout.LayoutParams(0,2,1f); rl.setMargins(10,3,8,0);
-        rule.setLayoutParams(rl); rule.setBackground(rg);
-        h.addView(rule);
-        // small ornament caps the rule on the right so each section reads as finished
-        TextView orn=new TextView(s); orn.setText("✦");
-        orn.setTextColor((color&0x00FFFFFF)|0x88000000); orn.setTextSize(8);
-        h.addView(orn);
-        root.addView(h);
+        TextView t=s.kit().heading(text.replaceAll("^[^\\p{L}\\p{N}]+",""));
+        t.setPadding(0,s.kit().dp(18),0,s.kit().dp(6));
+        root.addView(t);
     }
     // small low-emphasis action chip (e.g. the "clear" links under scan results):
     // a real bordered button with a comfortable tap target instead of bare text

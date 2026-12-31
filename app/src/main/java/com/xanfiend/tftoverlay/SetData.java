@@ -275,6 +275,38 @@ public final class SetData {
         return hit != null ? hit : unit;
     }
 
+    // KO_CHAMPS is written without spaces so screen reading can match it; these are
+    // the ones that read wrong that way.
+    private static String spaced(String ko){
+        if(ko == null) return null;
+        switch(ko){
+            case "레나타글라스크":   return "레나타 글라스크";
+            case "문도박사":         return "문도 박사";
+            case "리신":             return "리 신";
+            case "미스포츈":         return "미스 포츈";
+            case "누누와윌럼프":     return "누누와 윌럼프";
+            case "트위스티드페이트": return "트위스티드 페이트";
+            default:                 return ko;
+        }
+    }
+    /** The name the player sees: the Korean one on a Korean phone, the roster key
+     *  otherwise. Two variants that share a Korean name keep their trait beside it. */
+    public static String label(String name){
+        if(!Loc.ko() || KO_CHAMPS == null) return name;
+        for(int c=1;c<CHAMPS.length && c<KO_CHAMPS.length;c++){
+            for(int i=0;i<CHAMPS[c].length && i<KO_CHAMPS[c].length;i++){
+                if(!CHAMPS[c][i].equals(name)) continue;
+                String ko = spaced(KO_CHAMPS[c][i]);
+                if(ko == null || ko.isEmpty()) return name;
+                String v = variantLabel(name);
+                if(v.isEmpty()) return ko;
+                String kv = TraitData.koName(v);
+                return ko+" "+(kv == null ? v : kv);
+            }
+        }
+        return name;
+    }
+
     /** True when the roster entry is one of the Set 19 unlockable champions. */
     public static boolean isUnlockable(String name){
         if(name == null) return false;
