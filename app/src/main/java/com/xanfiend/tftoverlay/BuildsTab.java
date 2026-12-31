@@ -44,18 +44,19 @@ final class BuildsTab {
     }
 
     void buildBuilds(LinearLayout root){
-        svc.ui.addSecHdr(root, "⚔ META BUILDS", GOLD);
+        svc.ui.addSecHdr(root, Loc.t("⚔ META BUILDS", "⚔ 메타 빌드"), GOLD);
 
         TextView intro=new TextView(svc);
-        intro.setText("Tap a champion for the items that carry on them this patch.  ✦ = meta itemizer · letter = unit tier (S best).");
+        intro.setText(Loc.t("Tap a champion for the items that carry on them this patch.  ✦ = meta itemizer · letter = unit tier (S best).", "챔피언을 탭하면 이번 패치에 좋은 아이템을 보여줍니다.  ✦ = 메타 아이템 보유자 · 알파벳 = 유닛 등급 (S가 최고)."));
         intro.setTextColor(ASH); intro.setTextSize(10); intro.setLineSpacing(2,1f); intro.setPadding(2,0,2,2);
         root.addView(intro);
 
         TextView patch=new TextView(svc);
         boolean stale=metaStale(ChampItemData.SET_LABEL, ChampItemData.PATCH);
         patch.setText(stale
-                ? "OUTDATED \u2014 snapshot is "+ChampItemData.SET_LABEL+" patch "+ChampItemData.PATCH+", live is "+SetData.SET_NAME.split(" - ")[0]+(SetData.PATCH.isEmpty()?"":" patch "+SetData.PATCH)+". Tiers and items are a rough guide only."
-                : "meta snapshot · patch "+ChampItemData.PATCH+" · verify vs your live tier list");
+                ? Loc.t("OUTDATED \u2014 snapshot is "+ChampItemData.SET_LABEL+" patch "+ChampItemData.PATCH+", live is "+SetData.SET_NAME.split(" - ")[0]+(SetData.PATCH.isEmpty()?"":" patch "+SetData.PATCH)+". Tiers and items are a rough guide only.",
+                        "구버전 \u2014 스냅샷은 "+ChampItemData.SET_LABEL+" 패치 "+ChampItemData.PATCH+", 현재는 "+SetData.SET_NAME.split(" - ")[0]+(SetData.PATCH.isEmpty()?"":" 패치 "+SetData.PATCH)+". 등급과 아이템은 대략적인 참고용입니다.")
+                : Loc.t("meta snapshot · patch "+ChampItemData.PATCH+" · verify vs your live tier list", "메타 스냅샷 · 패치 "+ChampItemData.PATCH+" · 실제 티어리스트와 대조하세요"));
         patch.setTextColor(stale?GOLD:DIM); patch.setTextSize(9); patch.setPadding(2,0,2,8);
         root.addView(patch);
 
@@ -102,7 +103,7 @@ final class BuildsTab {
                     it.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1f));
                     irow.addView(it);
                     if(bis){
-                        TextView tag=new TextView(svc); tag.setText("BIS");
+                        TextView tag=new TextView(svc); tag.setText(Loc.t("BIS", "최적"));
                         tag.setTextColor(0xFF000000); tag.setTextSize(9); tag.setTypeface(null,android.graphics.Typeface.BOLD);
                         tag.setBackground(svc.ui.box(GOLD,4,GOLD,0)); tag.setPadding(8,3,8,3); irow.addView(tag);
                     }
@@ -116,8 +117,8 @@ final class BuildsTab {
             } else {
                 TextView fb=new TextView(svc);
                 String tip = cost<=2
-                    ? "No meta build this patch — at 1-2 cost it's usually a trait-bot or reroll piece. Hold your items for your comp's marked carry (✦). If it must tank, slam Warmog's / Bramble / Gargoyle."
-                    : "No meta build this patch. Itemize your comp's marked carry (✦) instead. AP backline flexes Blue Buff / Jeweled Gauntlet / Deathcap; frontline wants Warmog's / Bramble / Gargoyle.";
+                    ? Loc.t("No meta build this patch — at 1-2 cost it's usually a trait-bot or reroll piece. Hold your items for your comp's marked carry (✦). If it must tank, slam Warmog's / Bramble / Gargoyle.", "이번 패치 메타 빌드 없음 — 1~2코스트는 보통 특성 요원이나 리롤용입니다. 아이템은 덱의 ✦ 캐리에게 아끼세요. 탱커라면 워모그 / 가시갑옷 / 가고일을 주세요.")
+                    : Loc.t("No meta build this patch. Itemize your comp's marked carry (✦) instead. AP backline flexes Blue Buff / Jeweled Gauntlet / Deathcap; frontline wants Warmog's / Bramble / Gargoyle.", "이번 패치 메타 빌드 없음. 덱의 ✦ 캐리에게 아이템을 주세요. AP 후열은 블루 버프 / 보석 장갑 / 라바돈, 전열은 워모그 / 가시갑옷 / 가고일이 좋습니다.");
                 fb.setText(tip);
                 fb.setTextColor(ASH); fb.setTextSize(11); fb.setLineSpacing(3,1f); fb.setPadding(0,8,0,2);
                 card.addView(fb);
@@ -125,7 +126,7 @@ final class BuildsTab {
             root.addView(card);
         } else {
             TextView pick=new TextView(svc);
-            pick.setText("— pick a champion below —");
+            pick.setText(Loc.t("— pick a champion below —", "— 아래에서 챔피언을 고르세요 —"));
             pick.setTextColor(DIM); pick.setTextSize(10); pick.setGravity(Gravity.CENTER); pick.setPadding(0,4,0,8);
             root.addView(pick);
         }
@@ -134,7 +135,7 @@ final class BuildsTab {
         for(int cost=1;cost<SetData.CHAMPS.length;cost++){
             if(SetData.CHAMPS[cost].length==0) continue;
             int metaCt=0; for(String n:SetData.CHAMPS[cost]) if(ChampItemData.has(n)) metaCt++;
-            svc.ui.addSecHdr(root, cost+"-COST"+(metaCt>0?"  ("+metaCt+" meta)":""), COSTC[cost]);
+            svc.ui.addSecHdr(root, cost+"-COST"+(metaCt>0?Loc.t("  ("+metaCt+" meta)", "  (메타 "+metaCt+")"):""), COSTC[cost]);
             LinearLayout row=null; String[] arr=SetData.CHAMPS[cost];
             for(int j=0;j<arr.length;j++){
                 if(j%3==0){ row=new LinearLayout(svc); root.addView(row); }
@@ -165,7 +166,7 @@ final class BuildsTab {
             if(row!=null){ int fillN=(3-(arr.length%3))%3; for(int k=0;k<fillN;k++){ View sp=new View(svc); sp.setLayoutParams(new LinearLayout.LayoutParams(0,1,1f)); row.addView(sp);} }
         }
 
-        Button done=new Button(svc); done.setText("DONE"); done.setAllCaps(false);
+        Button done=new Button(svc); done.setText(Loc.t("DONE", "완료")); done.setAllCaps(false);
         done.setBackground(svc.ui.box(BLOOD,6,BLOODL,2)); done.setTextColor(BONE); done.setTextSize(15); done.setTypeface(null, android.graphics.Typeface.BOLD);
         done.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){ svc.itemA=-1; svc.itemB=-1; svc.closePanel(); } });
         LinearLayout.LayoutParams dl=new LinearLayout.LayoutParams(-1,-2); dl.setMargins(0,14,0,0); done.setLayoutParams(dl);
@@ -212,13 +213,13 @@ final class BuildsTab {
         nameTv.setOnLongClickListener(new View.OnLongClickListener(){
             public boolean onLongClick(View v){
                 if(!svc.pool.toggleHunt(name)){
-                    Toast.makeText(svc,"The hunt tracks at most 5 marks",Toast.LENGTH_SHORT).show();
+                    Toast.makeText(svc,Loc.t("The hunt tracks at most 5 marks","사냥은 최대 5개까지 표시할 수 있습니다"),Toast.LENGTH_SHORT).show();
                     return true;
                 }
                 svc.buzz();
                 Toast.makeText(svc,
-                    svc.pool.isHunted(name)?("✦ "+name+" marked — THE HUNT will buy it on sight")
-                                       :(name+" unmarked"),Toast.LENGTH_SHORT).show();
+                    svc.pool.isHunted(name)?Loc.t("✦ "+name+" marked — THE HUNT will buy it on sight", "✦ "+name+" 표시됨 — 보이면 자동 구매합니다")
+                                       :Loc.t(name+" unmarked", name+" 표시 해제됨"),Toast.LENGTH_SHORT).show();
                 svc.showPanel(); // refresh the hunt button subtitle + chip mark
                 return true;
             }
@@ -311,13 +312,13 @@ final class BuildsTab {
     // This is a rough guide on sparse input, framed honestly.
     String threeStarNote(int cost, int rem, int s){
         // only really meaningful to show for units people chase to 3
-        if(rem<=0) return "3-star: impossible, pool empty";
+        if(rem<=0) return Loc.t("3-star: impossible, pool empty", "3성: 불가능, 풀 비었음");
         if(rem < 9) {
             // fewer than 9 copies left in the whole pool -> nobody can 3-star from here
-            return "3-star: not enough copies left (" + rem + ")";
+            return Loc.t("3-star: not enough copies left (" + rem + ")", "3성: 남은 장수 부족 (" + rem + ")");
         }
         // plenty left; only nudge for expensive units where it's a real question
-        if(cost>=4) return "3-star: possible, needs 9 (" + rem + " left)";
+        if(cost>=4) return Loc.t("3-star: possible, needs 9 (" + rem + " left)", "3성: 가능, 9장 필요 (" + rem + "장 남음)");
         return null; // 1-3 cost with healthy pool: no need to clutter
     }
 
@@ -358,7 +359,7 @@ final class BuildsTab {
         if(isAugRound){
             int augNum=(augStg==2)?1:(augStg==3)?2:3;
             TextView augBanner=new TextView(svc);
-            augBanner.setText("★ AUGMENT OFFER NOW ("+augNum+"/3)  ·  pick S or A tier");
+            augBanner.setText(Loc.t("★ AUGMENT OFFER NOW ("+augNum+"/3)  ·  pick S or A tier", "★ 지금 증강 선택 ("+augNum+"/3)  ·  S 또는 A 등급을 고르세요"));
             augBanner.setTextColor(0xFF0A0800); augBanner.setTextSize(12);
             augBanner.setTypeface(null,android.graphics.Typeface.BOLD);
             augBanner.setGravity(android.view.Gravity.CENTER);
@@ -369,13 +370,13 @@ final class BuildsTab {
         // set label
         TextView lbl=new TextView(svc);
         boolean augStale=metaStale(AugmentData.SET_LABEL, AugmentData.PATCH);
-        lbl.setText(AugmentData.SET_LABEL+(augStale?" \u2014 OUTDATED: live is "+SetData.SET_NAME.split(" - ")[0]+(SetData.PATCH.isEmpty()?"":" patch "+SetData.PATCH)+", treat as rough guide":""));
+        lbl.setText(AugmentData.SET_LABEL+(augStale?Loc.t(" \u2014 OUTDATED: live is "+SetData.SET_NAME.split(" - ")[0]+(SetData.PATCH.isEmpty()?"":" patch "+SetData.PATCH)+", treat as rough guide", " \u2014 구버전: 현재는 "+SetData.SET_NAME.split(" - ")[0]+(SetData.PATCH.isEmpty()?"":" 패치 "+SetData.PATCH)+", 참고용으로만 보세요"):""));
         lbl.setTextColor(augStale?GOLD:DIM); lbl.setTextSize(9); lbl.setPadding(2,0,0,8); root.addView(lbl);
 
         // ✦ YOUR AUGMENTS — remembered from scans that spotted them on screen
         java.util.List<String> mine=svc.pool.getMyAugments();
         if(!mine.isEmpty()){
-            svc.ui.addSecHdr(root, "YOUR AUGMENTS  ("+mine.size()+")", GOLD);
+            svc.ui.addSecHdr(root, Loc.t("YOUR AUGMENTS  (", "내 증강  (")+mine.size()+")", GOLD);
             LinearLayout myCard=new LinearLayout(svc); myCard.setOrientation(LinearLayout.VERTICAL);
             myCard.setBackground(svc.ui.box(CARD,6,GOLD,2)); myCard.setPadding(12,10,12,10);
             LinearLayout.LayoutParams mcl=new LinearLayout.LayoutParams(-1,-2); mcl.setMargins(0,2,0,10); myCard.setLayoutParams(mcl);
@@ -396,7 +397,7 @@ final class BuildsTab {
         int augVisCount=0; for(AugmentData.AugmentEntry a:AugmentData.AUGMENTS) if(augFilter.isEmpty()||augFilter.equals(a.tier)) augVisCount++;
         // count only — the active filter is already shown by the pickRow below and
         // the per-tier subheaders, so don't repeat the tier name here
-        svc.ui.addSecHdr(root, "AUGMENTS  ("+augVisCount+")", GOLD);
+        svc.ui.addSecHdr(root, Loc.t("AUGMENTS  (", "증강  (")+augVisCount+")", GOLD);
         // compare row: up to 3 pinned augments shown at the top; tap an aug card below to pin/unpin
         if(!augCompare.isEmpty()){
             LinearLayout cmpRow=new LinearLayout(svc); cmpRow.setOrientation(LinearLayout.HORIZONTAL); cmpRow.setPadding(0,0,0,8);
@@ -418,7 +419,7 @@ final class BuildsTab {
             root.addView(cmpRow);
         }
         int augFIdx=augFilter.isEmpty()?0:augFilter.equals("S")?1:augFilter.equals("A")?2:augFilter.equals("B")?3:4;
-        svc.ui.pickRow(root, new String[]{"ALL","S","A","B","C"}, new int[]{0,1,2,3,4}, augFIdx, 8,
+        svc.ui.pickRow(root, Loc.ko()?new String[]{"전체","S","A","B","C"}:new String[]{"ALL","S","A","B","C"}, new int[]{0,1,2,3,4}, augFIdx, 8,
             new Ui.PickSetter(){ public void pick(int v){ String[] ts={"","S","A","B","C"}; augFilter=ts[v]; svc.showPanel(); }});
 
         String[] tiers   = {"S",   "A",    "B",  "C"};
@@ -432,7 +433,7 @@ final class BuildsTab {
             for(AugmentData.AugmentEntry aug : AugmentData.AUGMENTS){
                 if(!aug.tier.equals(tiers[t])) continue;
                 if(!headerAdded){
-                    TextView th=new TextView(svc); th.setText(tiers[t]+"-Tier  ("+tierCts[t]+")");
+                    TextView th=new TextView(svc); th.setText(tiers[t]+Loc.t("-Tier  (", " 등급  (")+tierCts[t]+")");
                     th.setTextColor(tierClr[t]); th.setTextSize(10);
                     th.setTypeface(null, android.graphics.Typeface.BOLD);
                     th.setPadding(2,8,0,4); root.addView(th);
@@ -481,7 +482,7 @@ final class BuildsTab {
         root.addView(adiv);
 
         // comp priorities
-        svc.ui.addSecHdr(root, "COMP PRIORITIES", GOLD);
+        svc.ui.addSecHdr(root, Loc.t("COMP PRIORITIES", "덱별 증강 우선순위"), GOLD);
         for(String[] c : AugmentData.COMP_PRIORITIES){
             LinearLayout row=new LinearLayout(svc); row.setOrientation(LinearLayout.VERTICAL);
             row.setBackground(svc.ui.box(CARD,6,EDGE,1)); row.setPadding(12,9,12,9);
@@ -492,14 +493,14 @@ final class BuildsTab {
         }
 
         // exclusions
-        svc.ui.addSecHdr(root, "KEY EXCLUSIONS", GOLD);
+        svc.ui.addSecHdr(root, Loc.t("KEY EXCLUSIONS", "주요 제외/상호작용"), GOLD);
         for(String ex : AugmentData.EXCLUSIONS){
             TextView e=new TextView(svc); e.setText("\u2022  "+ex);
             e.setTextColor(BONE); e.setTextSize(11); e.setLineSpacing(3,1f); e.setPadding(2,0,2,5); root.addView(e);
         }
 
         // mechanics
-        svc.ui.addSecHdr(root, "MECHANICS", GOLD);
+        svc.ui.addSecHdr(root, Loc.t("MECHANICS", "기본 규칙"), GOLD);
         for(String m : AugmentData.MECHANICS){
             TextView mv=new TextView(svc); mv.setText("\u2022  "+m);
             mv.setTextColor(ASH); mv.setTextSize(11); mv.setLineSpacing(3,1f); mv.setPadding(2,0,2,5); root.addView(mv);
@@ -515,10 +516,14 @@ final class BuildsTab {
             LinearLayout emptyCard=new LinearLayout(svc); emptyCard.setOrientation(LinearLayout.VERTICAL);
             emptyCard.setBackground(svc.ui.box(CARD,8,EDGE,1)); emptyCard.setPadding(18,16,18,16);
             LinearLayout.LayoutParams ecl=new LinearLayout.LayoutParams(-1,-2); ecl.setMargins(0,4,0,0); emptyCard.setLayoutParams(ecl);
-            TextView emptyTitle=new TextView(svc); emptyTitle.setText("\u29BF  Nothing tracked yet");
+            TextView emptyTitle=new TextView(svc); emptyTitle.setText(Loc.t("\u29BF  Nothing tracked yet", "\u29BF  아직 추적 중인 챔피언이 없습니다"));
             emptyTitle.setTextColor(BONE); emptyTitle.setTextSize(14); emptyTitle.setTypeface(null,android.graphics.Typeface.BOLD);
             emptyTitle.setPadding(0,0,0,10); emptyCard.addView(emptyTitle);
-            String[] steps={
+            String[] steps=Loc.ko()?new String[]{
+                "1. 풀 탭으로 이동",
+                "2. 플레이하거나 노리는 챔피언을 탭",
+                "3. 여기로 돌아와 리롤 확률과 경합 압박 확인"
+            }:new String[]{
                 "1. Go to the POOL tab",
                 "2. Tap each champion you are playing or chasing",
                 "3. Come back here for roll odds and contest pressure"
@@ -537,11 +542,11 @@ final class BuildsTab {
 
         // tiny hint: long-press a card to pin your carry
         TextView pinTip=new TextView(svc);
-        pinTip.setText("long-press a unit to \u2605 pin it as your carry");
+        pinTip.setText(Loc.t("long-press a unit to \u2605 pin it as your carry", "유닛을 길게 누르면 \u2605 메인 캐리로 고정됩니다"));
         pinTip.setTextColor(DIM); pinTip.setTextSize(9); pinTip.setPadding(2,0,2,8); root.addView(pinTip);
 
         // bench-thinning: junk units held shrink the pool and nudge odds up
-        svc.ui.addSecHdr(root, "JUNK ON BENCH (thins the pool)", GOLD);
+        svc.ui.addSecHdr(root, Loc.t("JUNK ON BENCH (thins the pool)", "벤치 잉여 유닛 (풀을 줄임)"), GOLD);
         LinearLayout thinRow=new LinearLayout(svc); thinRow.setOrientation(LinearLayout.HORIZONTAL);
         for(int co=1;co<SetData.CHAMPS.length;co++){
             if(SetData.CHAMPS[co].length==0) continue;
@@ -557,7 +562,7 @@ final class BuildsTab {
             thinRow.addView(jb);
         }
         root.addView(thinRow);
-        TextView thinHint=new TextView(svc); thinHint.setText("tap +1 junk of a cost, long-press \u22121 \u00b7 auto-filled by scrying your bench");
+        TextView thinHint=new TextView(svc); thinHint.setText(Loc.t("tap +1 junk of a cost, long-press \u22121 \u00b7 auto-filled by scrying your bench", "탭하면 해당 코스트 잉여 +1, 길게 누르면 \u22121 \u00b7 벤치 스캔 시 자동 입력"));
         thinHint.setTextColor(DIM); thinHint.setTextSize(9); thinHint.setPadding(2,4,2,10); root.addView(thinHint);
 
         // \u2726 SYNERGIES \u2014 computed from your last board scry, using the champ\u2192trait
@@ -576,7 +581,7 @@ final class BuildsTab {
                 }
             }
             if(!traitCounts.isEmpty() || !unlearned.isEmpty()){
-                svc.ui.addSecHdr(root, "SYNERGIES \u00b7 LAST SCRY", GOLD);
+                svc.ui.addSecHdr(root, Loc.t("SYNERGIES \u00b7 LAST SCRY", "시너지 \u00b7 마지막 스캔"), GOLD);
                 if(!traitCounts.isEmpty()){
                     StringBuilder syn=new StringBuilder();
                     for(java.util.Map.Entry<String,Integer> e:traitCounts.entrySet()){
@@ -596,7 +601,7 @@ final class BuildsTab {
                     }
                     if(!gapList.isEmpty()){
                         TextView gapTv=new TextView(svc);
-                        gapTv.setText("1 more: "+android.text.TextUtils.join("  ·  ",gapList));
+                        gapTv.setText(Loc.t("1 more: ", "1명 더: ")+android.text.TextUtils.join("  ·  ",gapList));
                         gapTv.setTextColor(GOLD); gapTv.setTextSize(12);
                         gapTv.setTypeface(null,android.graphics.Typeface.BOLD);
                         gapTv.setPadding(2,3,2,4); root.addView(gapTv);
@@ -604,7 +609,7 @@ final class BuildsTab {
                 }
                 if(!unlearned.isEmpty()){
                     TextView un=new TextView(svc);
-                    un.setText("traits not yet learned: "+joinNames(unlearned)+" \u2014 scry them once with a tap");
+                    un.setText(Loc.t("traits not yet learned: "+joinNames(unlearned)+" \u2014 scry them once with a tap", "아직 학습 안 된 특성: "+joinNames(unlearned)+" \u2014 한 번 탭해서 스캔하세요"));
                     un.setTextColor(DIM); un.setTextSize(9); un.setPadding(2,2,2,8); root.addView(un);
                 }
             }
@@ -649,8 +654,8 @@ final class BuildsTab {
             mid.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1f));
             TextView nm=new TextView(svc); nm.setText((pinned?"\u2605 ":"")+name); nm.setTextColor(pinned?GOLD:BONE); nm.setTextSize(15); nm.setTypeface(null, android.graphics.Typeface.BOLD);
             // facts line: copies left + players contesting
-            String line = rem+" / "+poolSize+" left";
-            if(players>0) line += "  \u00b7  "+players+(players==1?" player":" players");
+            String line = rem+" / "+poolSize+Loc.t(" left", "장 남음");
+            if(players>0) line += "  \u00b7  "+Loc.t(players+(players==1?" player":" players"), "경합 "+players+"명");
             TextView sub=new TextView(svc); sub.setText(line); sub.setTextColor(ASH); sub.setTextSize(11);
             mid.addView(nm); mid.addView(sub);
 
@@ -665,12 +670,12 @@ final class BuildsTab {
             // tier totals are modeled exactly.
             if(rem>0 && rollGold>=2 && svc.level>=1 && svc.level<=10 && tierTotal[co]>0){
                 double[] hc=RollMath.hitChances(svc.level, co, Math.min(rem,tierTotal[co]), tierTotal[co], rollGold, 3);
-                StringBuilder rd=new StringBuilder(rollGold+"g rolldown:");
+                StringBuilder rd=new StringBuilder(Loc.t(rollGold+"g rolldown:", rollGold+"g 리롤:"));
                 rd.append("  ≥1 ").append(Math.round(hc[0]*100)).append("%");
                 if(rem>=2) rd.append("  ≥2 ").append(Math.round(hc[1]*100)).append("%");
                 if(rem>=3) rd.append("  ≥3 ").append(Math.round(hc[2]*100)).append("%");
                 int eg=RollMath.expectedGoldToFirst(svc.level, co, Math.min(rem,tierTotal[co]), tierTotal[co], 80);
-                if(eg>0) rd.append("  ·  1st ≈").append(eg).append("g");
+                if(eg>0) rd.append(Loc.t("  ·  1st ≈", "  ·  첫 카드 ≈")).append(eg).append("g");
                 TextView rdTv=new TextView(svc); rdTv.setText(rd.toString());
                 rdTv.setTextColor(hc[0]>=0.7?GREEN:hc[0]>=0.4?GOLD:ASH); rdTv.setTextSize(10);
                 mid.addView(rdTv);
@@ -687,7 +692,7 @@ final class BuildsTab {
             // color tells the story at a glance: green = good roll, gold = ok, bone = thin
             pct.setTextColor(rem<=0?DIM:(perRoll>=50?GREEN:perRoll>=25?GOLD:BONE));
             pct.setTextSize(17); pct.setTypeface(null, android.graphics.Typeface.BOLD); pct.setGravity(Gravity.CENTER);
-            TextView pl=new TextView(svc); pl.setText(rem<=0?"gone":"per shop"); pl.setTextColor(ASH); pl.setTextSize(9); pl.setGravity(Gravity.CENTER);
+            TextView pl=new TextView(svc); pl.setText(rem<=0?Loc.t("gone","없음"):Loc.t("per shop","상점당")); pl.setTextColor(ASH); pl.setTextSize(9); pl.setGravity(Gravity.CENTER);
             vbox.addView(pct); vbox.addView(pl); card.addView(vbox);
 
             TextView minus=new TextView(svc); minus.setText("\u2212"); minus.setTextColor(BLOODL); minus.setTextSize(20); minus.setGravity(Gravity.CENTER);
@@ -698,26 +703,26 @@ final class BuildsTab {
         }
         // legend
         TextView legend=new TextView(svc);
-        legend.setText("% = roll hit odds at this level");
+        legend.setText(Loc.t("% = roll hit odds at this level", "% = 현재 레벨에서 리롤 성공 확률"));
         legend.setTextColor(DIM); legend.setTextSize(10); legend.setPadding(2,8,2,0); root.addView(legend);
 
         // death-return reminder: eliminated players' units go back to the pool
         TextView deathTip=new TextView(svc);
-        deathTip.setText("\u2620 tap a count down when a player dies to release their units");
+        deathTip.setText(Loc.t("\u2620 tap a count down when a player dies to release their units", "\u2620 플레이어가 탈출하면 카운트를 내려 유닛을 풀에 돌려주세요"));
         deathTip.setTextColor(GOLD); deathTip.setTextSize(10); deathTip.setPadding(2,6,2,0); root.addView(deathTip);
 
-        final Button wipe=new Button(svc); wipe.setText("RESET ALL"); wipe.setAllCaps(false);
+        final Button wipe=new Button(svc); wipe.setText(Loc.t("RESET ALL", "전체 초기화")); wipe.setAllCaps(false);
         wipe.setBackground(svc.ui.box(0xFF1A0C0E,6,BLOOD,2)); wipe.setTextColor(BLOODL); wipe.setTextSize(13);
         // two-tap confirm so a stray tap can't wipe the game mid-match: first tap
         // arms the button (label changes, auto-disarms after 3s); second tap wipes.
         final boolean[] armed={false};
         final Runnable disarm=new Runnable(){ public void run(){
-            armed[0]=false; wipe.setText("RESET ALL");
+            armed[0]=false; wipe.setText(Loc.t("RESET ALL", "전체 초기화"));
             wipe.setBackground(svc.ui.box(0xFF1A0C0E,6,BLOOD,2)); wipe.setTextColor(BLOODL);
         }};
         wipe.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){
             if(armed[0]){ wipe.removeCallbacks(disarm); svc.pool.reset(); svc.undoAction=null; svc.undoLabel=null; svc.econUndoAction=null; svc.econUndoLabel=null; svc.refreshHud(); svc.showPanel(); return; }
-            armed[0]=true; wipe.setText("TAP AGAIN TO WIPE");
+            armed[0]=true; wipe.setText(Loc.t("TAP AGAIN TO WIPE", "한 번 더 탭하면 초기화"));
             wipe.setBackground(svc.ui.box(BLOOD,6,BLOODL,2)); wipe.setTextColor(BONE); svc.buzz();
             wipe.postDelayed(disarm, 3000);
         } });
@@ -730,7 +735,7 @@ final class BuildsTab {
         // version + get-latest link. opens GitHub in the browser (no INTERNET
         // permission needed: the browser does the network, not this app).
         TextView ver=new TextView(svc);
-        ver.setText(APP_VERSION + "  \u00b7  tap for the latest on GitHub");
+        ver.setText(APP_VERSION + Loc.t("  \u00b7  tap for the latest on GitHub", "  \u00b7  탭하면 GitHub 최신 릴리스로 이동"));
         ver.setTextColor(GOLD); ver.setTextSize(10); ver.setGravity(Gravity.CENTER);
         ver.setPadding(0,8,0,0);
         LinearLayout.LayoutParams vrl=new LinearLayout.LayoutParams(-1,-2); vrl.setMargins(0,4,0,0); ver.setLayoutParams(vrl);

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TFT Scryer</string>
+    <string name="accessibility_description">TFT 스크라이어는 TFT 능력치 팝업에서 챔피언 이름과 별 등급을 읽어 보드를 추적합니다. 게임을 벗어나지 않고도 스캔용 스크린샷을 조용히 캡처합니다.</string>
+</resources>

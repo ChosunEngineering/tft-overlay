@@ -37,7 +37,7 @@ final class ItemsTab {
     void buildItems(LinearLayout root){
         // instruction hint
         TextView hint=new TextView(s);
-        hint.setText("Tap two components to see what they make");
+        hint.setText(Loc.t("Tap two components to see what they make", "조합 재료 두 개를 탭하면 완성 아이템을 보여줍니다"));
         hint.setTextColor(DIM); hint.setTextSize(10); hint.setPadding(2,0,2,8); root.addView(hint);
 
         // 10 component chips in two rows of 5 (Frying Pan joins Spatula)
@@ -72,7 +72,7 @@ final class ItemsTab {
         // result card
         if(s.itemA!=-1 && s.itemB!=-1){
             String result = ItemData.COMBOS[s.itemA][s.itemB];
-            if(result==null) result="Unknown — verify item table";
+            if(result==null) result=Loc.t("Unknown — verify item table", "알 수 없음 — 아이템 표 확인 필요");
             LinearLayout rCard=new LinearLayout(s); rCard.setOrientation(LinearLayout.VERTICAL);
             rCard.setBackground(s.ui.box(CARD,6,GOLD,2)); rCard.setPadding(14,12,14,12);
             LinearLayout.LayoutParams rcl=new LinearLayout.LayoutParams(-1,-2); rcl.setMargins(0,10,0,0); rCard.setLayoutParams(rcl);
@@ -85,13 +85,13 @@ final class ItemsTab {
         } else if(s.itemA!=-1){
             // first component selected, waiting for second
             TextView waiting=new TextView(s);
-            waiting.setText("→ "+ItemData.COMPONENTS[s.itemA]+" — tap a second component");
+            waiting.setText("→ "+ItemData.COMPONENTS[s.itemA]+Loc.t(" — tap a second component", " — 두 번째 재료를 탭하세요"));
             waiting.setTextColor(GOLD); waiting.setTextSize(12); waiting.setPadding(2,10,2,0); root.addView(waiting);
         }
 
         // clear button
         if(s.itemA!=-1){
-            Button clear=new Button(s); clear.setText("Clear"); clear.setAllCaps(false);
+            Button clear=new Button(s); clear.setText(Loc.t("Clear", "지우기")); clear.setAllCaps(false);
             clear.setBackground(s.ui.box(CARD,6,EDGE,1)); clear.setTextColor(ASH); clear.setTextSize(12);
             clear.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){ s.itemA=-1; s.itemB=-1; s.showPanel(); } });
             LinearLayout.LayoutParams brl=new LinearLayout.LayoutParams(-2,-2); brl.setMargins(0,6,0,0); clear.setLayoutParams(brl);
@@ -99,7 +99,7 @@ final class ItemsTab {
         }
 
         // ── MY COMPONENTS — multi-select: tap all components you're holding, see every craftable item ──
-        s.ui.addSecHdr(root, "MY COMPONENTS", ASH);
+        s.ui.addSecHdr(root, Loc.t("MY COMPONENTS", "내 조합 재료"), ASH);
         int[][] hRows={{1,2,3,4,5},{6,7,8,9,10}};
         for(int[] hRow : hRows){
             LinearLayout hr=new LinearLayout(s); hr.setPadding(0,0,0,4);
@@ -120,12 +120,12 @@ final class ItemsTab {
         java.util.List<Integer> heldList=new java.util.ArrayList<>();
         for(int i=1;i<=10;i++) if(s.itemsHeld[i]) heldList.add(i);
         if(!heldList.isEmpty()){
-            TextView hClr=new TextView(s); hClr.setText("clear all");
+            TextView hClr=new TextView(s); hClr.setText(Loc.t("clear all", "모두 지우기"));
             hClr.setTextColor(DIM); hClr.setTextSize(10); hClr.setPadding(2,4,2,0);
             hClr.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){ java.util.Arrays.fill(s.itemsHeld,false); s.showPanel(); }});
             root.addView(hClr);
             int craftCt=0; for(int ai:heldList) for(int bi:heldList){ if(bi<ai) continue; String cr=ItemData.COMBOS[ai][bi]; if(cr!=null&&!cr.isEmpty()) craftCt++; }
-            s.ui.addSecHdr(root, "CRAFTABLE  ("+craftCt+")", GOLD);
+            s.ui.addSecHdr(root, Loc.t("CRAFTABLE  (", "제작 가능  (")+craftCt+")", GOLD);
             boolean anyCraft=false;
             for(int ai : heldList){
                 for(int bi : heldList){
@@ -146,7 +146,7 @@ final class ItemsTab {
                 }
             }
             if(!anyCraft){
-                TextView noItems=new TextView(s); noItems.setText("no items from these components");
+                TextView noItems=new TextView(s); noItems.setText(Loc.t("no items from these components", "이 재료들로 만들 수 있는 아이템이 없습니다"));
                 noItems.setTextColor(DIM); noItems.setTextSize(11); noItems.setPadding(2,4,2,0); root.addView(noItems);
             }
         }
@@ -157,7 +157,7 @@ final class ItemsTab {
         tdiv.setTextColor(EDGE); tdiv.setTextSize(9); tdiv.setGravity(Gravity.CENTER); tdiv.setPadding(0,14,0,4);
         root.addView(tdiv);
 
-        s.ui.addSecHdr(root, "TRAITS  ("+TraitData.TRAITS.length+")", GOLD);
+        s.ui.addSecHdr(root, Loc.t("TRAITS  (", "특성  (")+TraitData.TRAITS.length+")", GOLD);
 
         for(String[] tr : TraitData.TRAITS){
             LinearLayout tRow=new LinearLayout(s); tRow.setGravity(Gravity.CENTER_VERTICAL);

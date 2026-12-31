@@ -603,10 +603,10 @@ public class ScreenScanner {
         if (r.level >= 0) { if (sb.length() > 0) sb.append(" · "); sb.append("Lv").append(r.level); }
         if (!r.stageRound.isEmpty()) { if (sb.length() > 0) sb.append(" · "); sb.append(r.stageRound); }
         if (r.xpNeed > 0) { if (sb.length() > 0) sb.append(" · "); sb.append("xp ").append(r.xpCur).append("/").append(r.xpNeed); }
-        if (!r.augments.isEmpty()) { if (sb.length() > 0) sb.append(" · "); sb.append(r.augments.size()).append(r.augments.size() == 1 ? " aug" : " augs"); }
-        if (!r.shopChampions.isEmpty()) { if (sb.length() > 0) sb.append(" · "); sb.append(r.shopChampions.size()).append(r.shopChampions.size() == 1 ? " shop champ" : " shop champs"); }
-        if (!r.benchChampions.isEmpty()) { if (sb.length() > 0) sb.append(" · "); sb.append(r.benchChampions.size()).append(r.benchChampions.size() == 1 ? " bench" : " bench"); }
-        r.status = sb.length() > 0 ? sb.toString() : "nothing detected";
+        if (!r.augments.isEmpty()) { if (sb.length() > 0) sb.append(" · "); sb.append(Loc.t(r.augments.size() + (r.augments.size() == 1 ? " aug" : " augs"), "증강 " + r.augments.size())); }
+        if (!r.shopChampions.isEmpty()) { if (sb.length() > 0) sb.append(" · "); sb.append(Loc.t(r.shopChampions.size() + (r.shopChampions.size() == 1 ? " shop champ" : " shop champs"), "상점 " + r.shopChampions.size())); }
+        if (!r.benchChampions.isEmpty()) { if (sb.length() > 0) sb.append(" · "); sb.append(Loc.t(r.benchChampions.size() + " bench", "벤치 " + r.benchChampions.size())); }
+        r.status = sb.length() > 0 ? sb.toString() : Loc.t("nothing detected", "감지된 내용 없음");
         return r;
     }
 

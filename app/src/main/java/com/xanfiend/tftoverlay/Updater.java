@@ -35,10 +35,15 @@ import java.util.regex.Pattern;
  */
 public final class Updater {
 
-    private static final String API_LATEST =
-            "https://api.github.com/repos/RvxDevLV/tft-overlay/releases/latest";
-    private static final String APK_URL =
-            "https://github.com/RvxDevLV/tft-overlay/releases/latest/download/tft-scryer.apk";
+    // This fork publishes (and checks for updates) only from its own repo.
+    // Upstream: RvxDevLV/tft-overlay (MIT) — see LICENSE / README credit.
+    static final String REPO = "ChosunEngineering/tft-overlay";
+    static final String API_LATEST =
+            "https://api.github.com/repos/" + REPO + "/releases/latest";
+    static final String APK_URL =
+            "https://github.com/" + REPO + "/releases/latest/download/tft-scryer.apk";
+    static final String RELEASES_PAGE =
+            "https://github.com/" + REPO + "/releases";
     // version embedded in the per-release asset name, e.g. tft-scryer-v1.66.apk
     private static final Pattern VER_IN_ASSET =
             Pattern.compile("tft-scryer-v([0-9]+(?:\\.[0-9]+)+)\\.apk");
@@ -50,6 +55,9 @@ public final class Updater {
     public interface CheckCallback {
         void onResult(boolean updateAvailable, String latestVersion);
         void onError(String message);
+        /** The repo has no published GitHub Release yet (HTTP 404). Fork builds
+         *  may only produce CI debug artifacts, so this is not an error. */
+        default void onNoRelease(){}
     }
 
     /** Background version check. Safe to call on app launch. */
@@ -63,6 +71,15 @@ public final class Updater {
                 final boolean newer = isNewer(latest, installed);
                 final String fLatest = latest;
                 post(new Runnable(){ public void run(){ cb.onResult(newer, fLatest); }});
+            }catch(HttpStatusException he){
+                // 404 = the fork has no published release yet; treat it as "nothing
+                // to update to" instead of surfacing a scary error dialog.
+                if(he.code == 404){
+                    post(new Runnable(){ public void run(){ cb.onNoRelease(); }});
+                    return;
+                }
+                final String msg = he.getMessage();
+                post(new Runnable(){ public void run(){ cb.onError(msg); }});
             }catch(Exception e){
                 final String msg = e.getClass().getSimpleName()+(e.getMessage()!=null?": "+e.getMessage():"");
                 post(new Runnable(){ public void run(){ cb.onError(msg); }});
@@ -74,13 +91,15 @@ public final class Updater {
     public static void promptAndInstall(final Activity act, final String latestVersion){
         if(gone(act)) return;   // the check can return after the screen was closed or rotated
         new AlertDialog.Builder(act)
-            .setTitle("Update available")
-            .setMessage("TFT Scryer v"+latestVersion+" is available (you have v"
-                    +installedVersion(act)+").\n\nDownload and install now?")
-            .setPositiveButton("Update", new android.content.DialogInterface.OnClickListener(){
+            .setTitle(Loc.t("Update available", "업데이트 사용 가능"))
+            .setMessage(Loc.t("TFT Scryer v"+latestVersion+" is available (you have v"
+                    +installedVersion(act)+").\n\nDownload and install now?",
+                    "TFT Scryer v"+latestVersion+" 업데이트가 있습니다 (현재 v"
+                    +installedVersion(act)+").\n\n지금 내려받아 설치할까요?"))
+            .setPositiveButton(Loc.t("Update", "업데이트"), new android.content.DialogInterface.OnClickListener(){
                 public void onClick(android.content.DialogInterface d, int w){ download(act, latestVersion); }
             })
-            .setNegativeButton("Later", null)
+            .setNegativeButton(Loc.t("Later", "나중에"), null)
             .show();
     }
 
@@ -89,8 +108,8 @@ public final class Updater {
     private static void download(final Activity act, final String latestVersion){
         if(gone(act)) return;
         final ProgressDialog pd = new ProgressDialog(act);
-        pd.setTitle("Downloading v"+latestVersion);
-        pd.setMessage("Fetching the latest APK…");
+        pd.setTitle(Loc.t("Downloading v"+latestVersion, "v"+latestVersion+" 내려받는 중"));
+        pd.setMessage(Loc.t("Fetching the latest APK…", "최신 APK를 가져오는 중…"));
         pd.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);
         pd.setIndeterminate(false);
         pd.setMax(100);
@@ -138,16 +157,18 @@ public final class Updater {
                 post(new Runnable(){ public void run(){
                     try{ pd.dismiss(); }catch(Exception ignored){}
                     new AlertDialog.Builder(act)
-                        .setTitle("Update failed")
-                        .setMessage("Could not download the update:\n"+e.getMessage()
-                                +"\n\nYou can still grab it from the GitHub releases page.")
-                        .setPositiveButton("Open releases", new android.content.DialogInterface.OnClickListener(){
+                        .setTitle(Loc.t("Update failed", "업데이트 실패"))
+                        .setMessage(Loc.t("Could not download the update:\n"+e.getMessage()
+                                +"\n\nYou can still grab it from the GitHub releases page.",
+                                "업데이트를 내려받지 못했습니다:\n"+e.getMessage()
+                                +"\n\nGitHub 릴리스 페이지에서 직접 받을 수 있습니다."))
+                        .setPositiveButton(Loc.t("Open releases", "릴리스 페이지 열기"), new android.content.DialogInterface.OnClickListener(){
                             public void onClick(android.content.DialogInterface d, int w){
                                 try{ act.startActivity(new Intent(Intent.ACTION_VIEW,
-                                        Uri.parse("https://github.com/RvxDevLV/tft-overlay/releases/latest"))); }catch(Exception ignored){}
+                                        Uri.parse(RELEASES_PAGE))); }catch(Exception ignored){}
                             }
                         })
-                        .setNegativeButton("Close", null)
+                        .setNegativeButton(Loc.t("Close", "닫기"), null)
                         .show();
                 }});
             }finally{
@@ -161,10 +182,12 @@ public final class Updater {
         // permission; send the user to grant it once if they haven't.
         if(Build.VERSION.SDK_INT >= 26 && !act.getPackageManager().canRequestPackageInstalls()){
             new AlertDialog.Builder(act)
-                .setTitle("One-time permission")
-                .setMessage("Android needs permission to install updates for TFT Scryer. "
-                        +"Enable \"Allow from this source\", then tap Update again.")
-                .setPositiveButton("Open settings", new android.content.DialogInterface.OnClickListener(){
+                .setTitle(Loc.t("One-time permission", "일회성 권한"))
+                .setMessage(Loc.t("Android needs permission to install updates for TFT Scryer. "
+                        +"Enable \"Allow from this source\", then tap Update again.",
+                        "TFT Scryer 업데이트를 설치하려면 Android 권한이 필요합니다. "
+                        +"‘이 출처 허용’을 켠 뒤 업데이트를 다시 눌러 주세요."))
+                .setPositiveButton(Loc.t("Open settings", "설정 열기"), new android.content.DialogInterface.OnClickListener(){
                     public void onClick(android.content.DialogInterface d, int w){
                         try{
                             Intent i = new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
@@ -176,7 +199,7 @@ public final class Updater {
                         }
                     }
                 })
-                .setNegativeButton("Cancel", null)
+                .setNegativeButton(Loc.t("Cancel", "취소"), null)
                 .show();
             return;
         }
@@ -189,7 +212,7 @@ public final class Updater {
         }catch(Exception e){
             // last resort: open the releases page in a browser
             try{ act.startActivity(new Intent(Intent.ACTION_VIEW,
-                    Uri.parse("https://github.com/RvxDevLV/tft-overlay/releases/latest"))); }catch(Exception ignored){}
+                    Uri.parse(RELEASES_PAGE))); }catch(Exception ignored){}
         }
     }
 
@@ -242,6 +265,13 @@ public final class Updater {
         return false;
     }
 
+    /** Non-200 HTTP answer from GitHub; `code` lets the caller treat 404 (no
+     *  release published yet) as a normal "nothing to update" state. */
+    private static final class HttpStatusException extends Exception {
+        final int code;
+        HttpStatusException(int code){ super("HTTP "+code); this.code = code; }
+    }
+
     private static String httpGet(String urlStr) throws Exception {
         HttpURLConnection conn = null;
         try{
@@ -253,7 +283,7 @@ public final class Updater {
             conn.setConnectTimeout(15000);
             conn.setReadTimeout(15000);
             int code = conn.getResponseCode();
-            if(code != HttpURLConnection.HTTP_OK) throw new Exception("HTTP "+code);
+            if(code != HttpURLConnection.HTTP_OK) throw new HttpStatusException(code);
             InputStream in = conn.getInputStream();
             java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
             byte[] buf = new byte[8192]; int r;

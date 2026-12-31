@@ -90,4 +90,16 @@ public class UpdaterTest {
         String json = "{\"name\":\"\",\"assets\":[{\"name\":\"tft-scryer.apk\"}]}";
         assertNull(Updater.parseLatestVersion(json));
     }
+
+    // ---- fork pointing: the updater must never contact the upstream repo ----
+
+    @Test public void updaterPointsOnlyAtThisFork() {
+        assertEquals("ChosunEngineering/tft-overlay", Updater.REPO);
+        assertTrue(Updater.API_LATEST.contains("ChosunEngineering/tft-overlay"));
+        assertTrue(Updater.APK_URL.contains("ChosunEngineering/tft-overlay"));
+        assertTrue(Updater.RELEASES_PAGE.contains("ChosunEngineering/tft-overlay"));
+        assertFalse(Updater.API_LATEST.contains("RvxDevLV"));
+        assertFalse(Updater.APK_URL.contains("RvxDevLV"));
+        assertFalse(Updater.RELEASES_PAGE.contains("RvxDevLV"));
+    }
 }

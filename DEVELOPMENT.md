@@ -13,6 +13,12 @@ Architecture, conventions, known bugs and direction for TFT Scryer.
 
 CI is the build signal — a push succeeding is not the same as the build passing. The goal: a red build never streaks. Check the `build.yml` run status after a batch of code changes (skip docs-only commits — they can't break the Java compile). Don't stack feature commits without having seen green; once a recent code push is green, keep shipping and spot-check after the next batch. On red: read the failed job log, fix the cause, push, confirm green before more feature work. (A single compile error once rode unnoticed from v1.99.22–32 because nobody checked.) CI green = compiles + unit tests pass; releasing an installable APK is a separate goal.
 
+## Fork specifics (Korean fork)
+
+- **Updater/link targets:** `Updater.REPO` / `Updater.API_LATEST` / `Updater.APK_URL` / `Updater.RELEASES_PAGE` and `OverlayService.RELEASES_URL` all point at `ChosunEngineering/tft-overlay` only. Upstream `RvxDevLV/tft-overlay` (MIT) credit stays in `LICENSE` / `README.md`. A 404 from `/releases/latest` (no published Release yet — CI only uploads the debug APK artifact) is reported through `CheckCallback.onNoRelease()` instead of an error dialog.
+- **UI Koreanization:** all UI is programmatic Java, so labels use `Loc.t(english, korean)` (`Loc.ko()` = device language is Korean). English stays the fallback, so non-Korean devices and English unit tests are unchanged. Android-rendered strings (app label, accessibility description) are localized in `res/values-ko/strings.xml`; the manifest label is `@string/app_name`.
+- **Set 19 status:** `data/setdata.json` + `SetData.java` intentionally remain on verified Set 18 + `koChamps` until the blockers in `docs/Set19_이관_점검.md` (unlockables, 7-costs, duplicate-name Akali, editorial meta tables) are resolved.
+
 ## Project layout
 
 ```

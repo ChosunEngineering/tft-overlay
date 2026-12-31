@@ -110,7 +110,7 @@ public class MainActivity extends Activity {
         root.addView(title);
 
         TextView sub = new TextView(this);
-        sub.setText(SetData.SET_NAME.split(" - ")[0]+"  ·  champion pool tracker"); // "Set 18 - Enchanted Wilds" -> "Set 18"
+        sub.setText(SetData.SET_NAME.split(" - ")[0]+Loc.t("  ·  champion pool tracker", "  ·  챔피언 풀 트래커")); // "Set 18 - Enchanted Wilds" -> "Set 18"
         sub.setTextColor(GOLD); sub.setTextSize(13); sub.setGravity(Gravity.CENTER);
         sub.setShadowLayer(10,0,0,GOLD);
         LinearLayout.LayoutParams subl = new LinearLayout.LayoutParams(-1,-2);
@@ -131,7 +131,7 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams tabsl = new LinearLayout.LayoutParams(-1,-2);
         tabsl.setMargins(0, 0, 0, 20);
         tabs.setLayoutParams(tabsl);
-        String[] tabLabels = {"SETUP", "CHANGELOG"};
+        String[] tabLabels = Loc.ko() ? new String[]{"설정", "변경 기록"} : new String[]{"SETUP", "CHANGELOG"};
         for(int t = 0; t < tabLabels.length; t++){
             final int ti = t;
             TextView tab = new TextView(this); tab.setText(tabLabels[t]);
@@ -247,40 +247,43 @@ public class MainActivity extends Activity {
 
         // ---- permission status cards ----
         permCard(granted,
-            "Overlay permission",
-            granted ? "Draw over other apps is on" : "Required to show the sigil over TFT",
+            Loc.t("Overlay permission", "오버레이 권한"),
+            granted ? Loc.t("Draw over other apps is on", "다른 앱 위에 표시 권한이 켜져 있습니다")
+                    : Loc.t("Required to show the sigil over TFT", "TFT 위에 문양을 표시하려면 필요합니다"),
             granted ? null : new View.OnClickListener(){ public void onClick(View v){
                 startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                     Uri.parse("package:"+getPackageName())));
             }},
-            granted ? null : "Grant permission");
+            granted ? null : Loc.t("Grant permission", "권한 허용"));
 
         permCard(accEnabled,
-            "Accessibility service  (Auto Scan / Board Scan)",
+            Loc.t("Accessibility service  (Auto Scan / Board Scan)", "접근성 서비스  (자동 스캔 / 보드 스캔)"),
             accEnabled
-                ? "Silent scan enabled — no app switch needed"
+                ? Loc.t("Silent scan enabled — no app switch needed", "조용한 스캔 사용 중 — 앱을 전환할 필요 없습니다")
                 : accStuck
-                ? "Stuck: the switch shows ON but the service is not running. This happens after app updates. Open Accessibility settings and toggle TFT Scryer OFF, then ON again."
-                : "Android resets this after every update. Takes about 30 seconds to restore.",
+                ? Loc.t("Stuck: the switch shows ON but the service is not running. This happens after app updates. Open Accessibility settings and toggle TFT Scryer OFF, then ON again.",
+                        "멈춤: 스위치는 켜짐이지만 서비스가 실행 중이 아닙니다. 앱 업데이트 후 흔히 생깁니다. 접근성 설정에서 TFT Scryer를 껐다가 다시 켜 주세요.")
+                : Loc.t("Android resets this after every update. Takes about 30 seconds to restore.",
+                        "Android가 업데이트마다 이 설정을 초기화합니다. 다시 켜는 데 약 30초면 됩니다."),
             accEnabled ? null : accStuck ? new View.OnClickListener(){ public void onClick(View v){
                 openAccessibility();
-                toast("Toggle TFT Scryer OFF, then ON again");
+                toast(Loc.t("Toggle TFT Scryer OFF, then ON again", "TFT Scryer를 껐다가 다시 켜 주세요"));
             }} : new View.OnClickListener(){ public void onClick(View v){
                 if(Build.VERSION.SDK_INT >= 33){
                     try{
                         Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
                         i.setData(Uri.parse("package:"+getPackageName()));
                         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(i);
-                        toast("Allow restricted settings, then go to Accessibility");
+                        toast(Loc.t("Allow restricted settings, then go to Accessibility", "제한된 설정 허용 후 접근성으로 이동하세요"));
                     }catch(Exception e){ openAccessibility(); }
                 } else { openAccessibility(); }
             }},
             accEnabled ? null
-                : accStuck ? "Fix: toggle OFF then ON"
-                : (Build.VERSION.SDK_INT >= 33 ? "Step 1: App settings" : "Enable Accessibility"));
+                : accStuck ? Loc.t("Fix: toggle OFF then ON", "해결: 껐다가 다시 켜기")
+                : (Build.VERSION.SDK_INT >= 33 ? Loc.t("Step 1: App settings", "1단계: 앱 설정") : Loc.t("Enable Accessibility", "접근성 사용")));
 
         if(!accEnabled && !accStuck && Build.VERSION.SDK_INT >= 33){
-            contentArea.addView(btn("Step 2: Accessibility settings", new View.OnClickListener(){
+            contentArea.addView(btn(Loc.t("Step 2: Accessibility settings", "2단계: 접근성 설정"), new View.OnClickListener(){
                 public void onClick(View v){ openAccessibility(); }
             }));
         }
@@ -289,53 +292,63 @@ public class MainActivity extends Activity {
         // Only shown when something looks off, so a normal device stays uncluttered.
         if(!DeviceIntegrity.looksClean()){
             boolean rooted = DeviceIntegrity.isRooted();
-            String what = rooted && DeviceIntegrity.isEmulator() ? "Rooted device / emulator"
-                        : rooted ? "Rooted device" : "Emulator";
-            noticeCard("⚠  " + what + " detected",
-                "Heads up only — nothing is blocked and nothing is reported (the app never sends this anywhere). "
+            String what = rooted && DeviceIntegrity.isEmulator() ? Loc.t("Rooted device / emulator", "루팅된 기기 / 에뮬레이터")
+                        : rooted ? Loc.t("Rooted device", "루팅된 기기") : Loc.t("Emulator", "에뮬레이터");
+            noticeCard("⚠  " + what + Loc.t(" detected", " 감지됨"),
+                Loc.t("Heads up only — nothing is blocked and nothing is reported (the app never sends this anywhere). "
                 + "On a rooted or emulated device a sideloaded build is easier to tamper with, so only install TFT Scryer "
-                + "from the project's own GitHub releases. The app works exactly the same.");
+                + "from the project's own GitHub releases. The app works exactly the same.",
+                "참고용 안내입니다 — 차단되거나 전송되는 것은 없습니다 (이 앱은 어떤 정보도 보내지 않습니다). "
+                + "루팅·에뮬레이터 기기에서는 사이드로드 빌드가 변조되기 쉬우므로 프로젝트의 GitHub 릴리스에서만 "
+                + "TFT Scryer를 설치해 주세요. 기능은 완전히 동일합니다."));
         }
 
         contentArea.addView(divider(8, 12));
 
         // main action
-        contentArea.addView(btnPrimary("⛧  Start Overlay", new View.OnClickListener(){
+        contentArea.addView(btnPrimary(Loc.t("⛧  Start Overlay", "⛧  오버레이 시작"), new View.OnClickListener(){
             public void onClick(View v){
-                if(!canDraw()){ toast("Grant overlay permission first"); return; }
+                if(!canDraw()){ toast(Loc.t("Grant overlay permission first", "먼저 오버레이 권한을 허용해 주세요")); return; }
                 Intent svc=new Intent(MainActivity.this, OverlayService.class);
                 if(android.os.Build.VERSION.SDK_INT>=26) startForegroundService(svc);
                 else startService(svc);
-                toast("Overlay started — switch to TFT.");
+                toast(Loc.t("Overlay started — switch to TFT.", "오버레이 시작됨 — TFT로 전환하세요."));
                 moveTaskToBack(true);
             }
         }));
 
-        contentArea.addView(btnDestructive("×  Stop overlay + reset pool", new View.OnClickListener(){
+        contentArea.addView(btnDestructive(Loc.t("×  Stop overlay + reset pool", "×  오버레이 중지 + 풀 초기화"), new View.OnClickListener(){
             public void onClick(View v){
                 stopService(new Intent(MainActivity.this, OverlayService.class));
                 new Pool(MainActivity.this).reset();
-                toast("Stopped and pool cleared");
+                toast(Loc.t("Stopped and pool cleared", "중지하고 풀을 초기화했습니다"));
             }
         }));
 
         // ---- updates ----
-        final TextView updBtn = btn("⟳  Check for updates", null);
+        final TextView updBtn = btn(Loc.t("⟳  Check for updates", "⟳  업데이트 확인"), null);
         updBtn.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){
-            updBtn.setText("⟳  Checking…");
+            updBtn.setText(Loc.t("⟳  Checking…", "⟳  확인 중…"));
             Updater.checkAsync(MainActivity.this, new Updater.CheckCallback(){
                 public void onResult(boolean available, String latest){
-                    if(available){ updBtn.setText("⬇  Update to v"+latest);
+                    if(available){ updBtn.setText(Loc.t("⬇  Update to v"+latest, "⬇  v"+latest+"로 업데이트"));
                         Updater.promptAndInstall(MainActivity.this, latest);
-                    } else { updBtn.setText("✓  Up to date (v"+Updater.installedVersion(MainActivity.this)+")"); }
+                    } else { updBtn.setText(Loc.t("✓  Up to date (v"+Updater.installedVersion(MainActivity.this)+")",
+                            "✓  최신 버전입니다 (v"+Updater.installedVersion(MainActivity.this)+")")); }
                 }
-                public void onError(String msg){ updBtn.setText("⟳  Check for updates");
-                    toast("Update check failed: "+msg); }
+                public void onNoRelease(){
+                    // the fork has no published GitHub Release yet (CI debug artifacts only)
+                    updBtn.setText(Loc.t("✓  No release published yet", "✓  아직 배포된 릴리스가 없습니다"));
+                    toast(Loc.t("No GitHub release yet — use the CI debug APK artifact for now.",
+                            "아직 GitHub 릴리스가 없습니다 — 지금은 CI 디버그 APK 아티팩트를 사용하세요."));
+                }
+                public void onError(String msg){ updBtn.setText(Loc.t("⟳  Check for updates", "⟳  업데이트 확인"));
+                    toast(Loc.t("Update check failed: ", "업데이트 확인 실패: ")+msg); }
             });
         }});
         contentArea.addView(updBtn);
 
-        contentArea.addView(btn("🔒  Privacy & data", new View.OnClickListener(){
+        contentArea.addView(btn(Loc.t("🔒  Privacy & data", "🔒  개인정보 및 데이터"), new View.OnClickListener(){
             public void onClick(View v){ showPrivacyNotice(false); }
         }));
 
@@ -343,7 +356,7 @@ public class MainActivity extends Activity {
 
         // tips section header
         TextView tipsHdr = new TextView(this);
-        tipsHdr.setText("⛧  HOW TO USE");
+        tipsHdr.setText(Loc.t("⛧  HOW TO USE", "⛧  사용 방법"));
         tipsHdr.setTextColor(GOLD); tipsHdr.setTextSize(11); tipsHdr.setShadowLayer(8,0,0,GOLD);
         tipsHdr.setTypeface(null, Typeface.BOLD); tipsHdr.setLetterSpacing(0.1f);
         LinearLayout.LayoutParams thl = new LinearLayout.LayoutParams(-1,-2);
@@ -351,7 +364,13 @@ public class MainActivity extends Activity {
         tipsHdr.setLayoutParams(thl);
         contentArea.addView(tipsHdr);
 
-        String[][] tips={
+        String[][] tips= Loc.ko() ? new String[][]{
+            {"문양 탭","정찰 그리드를 엽니다. 길게 누르면 보드 탭이 열리고, 1.5초 누르면 스캔이 시작됩니다."},
+            {"챔피언 표시","이름을 탭하면 본 1장으로 기록합니다. 숫자를 탭하면 1장을 뺍니다."},
+            {"경합 배지","◉ 배지는 그 유닛을 굴리는 다른 플레이어 수를 보여줍니다."},
+            {"보드 스캔","그리드 탭에서 ‘내 보드’를 누른 뒤 유닛을 하나씩 탭하세요. 이름을 자동으로 읽습니다. 접근성 서비스가 필요합니다(오버레이 설정 탭)."},
+            {"드래그로 닫기","문양을 화면 아래에 나타나는 ✕로 끌어다 놓으세요."},
+        } : new String[][]{
             {"Tap the sigil","Opens the scout grid. Long-press opens the board tab. Hold 1.5s to trigger a scan."},
             {"Mark a champion","Tap a name to mark one copy seen. Tap the count to remove one."},
             {"Contest badge","The ◉ badge shows how many other players are running that unit."},
@@ -426,14 +445,27 @@ public class MainActivity extends Activity {
         box.setPadding(56, 48, 56, 24);
 
         TextView h = new TextView(this);
-        h.setText("PRIVACY & PERMISSIONS");
+        h.setText(Loc.t("PRIVACY & PERMISSIONS", "개인정보 및 권한 안내"));
         h.setTextColor(BLOODL); h.setTextSize(17); h.setTypeface(null, Typeface.BOLD);
         h.setLetterSpacing(0.08f);
         box.addView(h);
 
         TextView body = new TextView(this);
-        body.setText(
-            "TFT Scryer runs on your device. It has no accounts, no analytics, no ads, "
+        body.setText(Loc.ko()
+          ? "TFT Scryer는 기기 안에서만 실행됩니다. 계정, 분석 도구, 광고, 제3자 서비스가 없습니다. "
+          + "풀·골드·설정은 이 휴대폰에만 저장됩니다.\n\n"
+          + "사용하는 것\n"
+          + "•  다른 앱 위에 표시 — TFT 위에 문양과 패널을 띄웁니다.\n"
+          + "•  접근성 서비스 — 스캔과 자동 구매 중 조용히 스크린샷을 찍고 탭합니다. "
+          + "스크린샷은 기기 안에서 챔피언/골드 OCR로만 읽히며 휴대폰 밖으로 나가지 않습니다.\n"
+          + "•  인터넷 — GitHub에만 접속합니다: 앱 업데이트 확인과 현재 세트 챔피언 데이터 받기. "
+          + "그 외에는 아무것도 주고받지 않습니다. 오프라인에서도 완전히 동작하며 네트워크는 선택 사항입니다.\n\n"
+          + "절대 하지 않는 것\n"
+          + "•  원격 측정, 추적, 충돌 보고 없음.\n"
+          + "•  다른 앱이나 개인 데이터 읽기 없음.\n"
+          + "•  스크린샷, 게임 상태, 기기 정보를 어디로도 전송하지 않음.\n\n"
+          + "프로젝트의 GitHub 릴리스에서만 설치해 주세요. 이 안내는 설정 탭에서 언제든 다시 볼 수 있습니다."
+          : "TFT Scryer runs on your device. It has no accounts, no analytics, no ads, "
           + "and no third-party services. Your pool, gold and settings are stored only on this phone.\n\n"
           + "WHAT IT USES\n"
           + "•  Draw over other apps — to show the sigil and panel on top of TFT.\n"
@@ -461,7 +493,7 @@ public class MainActivity extends Activity {
             .create();
 
         TextView ok = new TextView(this);
-        ok.setText(firstRun ? "I UNDERSTAND" : "CLOSE");
+        ok.setText(firstRun ? Loc.t("I UNDERSTAND", "확인했습니다") : Loc.t("CLOSE", "닫기"));
         ok.setGravity(Gravity.CENTER); ok.setTextColor(BONE); ok.setTextSize(14);
         ok.setTypeface(null, Typeface.BOLD); ok.setPadding(0, 22, 0, 22);
         ok.setBackground(shape(BLOOD, BLOODL, 12, 2));
@@ -561,7 +593,7 @@ public class MainActivity extends Activity {
             cl2.setMargins(0, 0, 0, 8);
             card.setLayoutParams(cl2);
             if(feature){
-                TextView badge = new TextView(this); badge.setText("✦ FEATURE");
+                TextView badge = new TextView(this); badge.setText(Loc.t("✦ FEATURE", "✦ 기능"));
                 badge.setTextColor(GOLD); badge.setTextSize(9); badge.setTypeface(null, Typeface.BOLD);
                 badge.setLetterSpacing(0.14f); card.addView(badge);
             }

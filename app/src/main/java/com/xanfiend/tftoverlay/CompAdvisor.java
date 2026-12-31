@@ -87,10 +87,14 @@ public final class CompAdvisor {
         int exp = expectedLevel(stageRound);
         if(exp <= 0 || level <= 0) return "";
         int d = level - exp;
-        if(d >= 1)  return "Ahead of curve (L" + level + " vs ~L" + exp + " standard) — press your HP lead; bank or push for 5-costs.";
-        if(d == 0)  return "On curve (L" + level + ") — standard tempo for " + stageRound + ".";
-        if(d == -1) return "Slightly behind (L" + level + " vs ~L" + exp + ") — get back on level unless you're slow-rolling on purpose.";
-        return "Behind curve (L" + level + " vs ~L" + exp + ") — stabilize HP first, then catch levels.";
+        if(d >= 1)  return Loc.t("Ahead of curve (L" + level + " vs ~L" + exp + " standard) — press your HP lead; bank or push for 5-costs.",
+                "곡선보다 앞섬 (L" + level + " vs 표준 ~L" + exp + ") — 체력 우위를 활용해 골드를 모으거나 5코스트를 노리세요.");
+        if(d == 0)  return Loc.t("On curve (L" + level + ") — standard tempo for " + stageRound + ".",
+                "곡선에 맞음 (L" + level + ") — " + stageRound + " 표준 템포입니다.");
+        if(d == -1) return Loc.t("Slightly behind (L" + level + " vs ~L" + exp + ") — get back on level unless you're slow-rolling on purpose.",
+                "약간 뒤처짐 (L" + level + " vs ~L" + exp + ") — 의도적 슬로우 롤이 아니라면 레벨을 맞추세요.");
+        return Loc.t("Behind curve (L" + level + " vs ~L" + exp + ") — stabilize HP first, then catch levels.",
+                "곡선보다 뒤처짐 (L" + level + " vs ~L" + exp + ") — 먼저 체력을 안정화한 뒤 레벨을 따라가세요.");
     }
 
     /** Standard tempo guidance from gold / level / stage. Meta-agnostic — the
@@ -99,16 +103,16 @@ public final class CompAdvisor {
         int stage = stageOf(stageRound);
         StringBuilder s = new StringBuilder();
         // econ band
-        if(gold >= 50)      s.append("50+ gold = max interest: you can roll down to 50 freely.  ");
-        else if(gold >= 30) s.append("Bank toward 50 for max interest unless you must stabilize.  ");
-        else if(gold >= 20) s.append("Hold interest where you can.  ");
+        if(gold >= 50)      s.append(Loc.t("50+ gold = max interest: you can roll down to 50 freely.  ", "골드 50+ = 최대 이자: 50g까지 자유롭게 리롤할 수 있습니다.  "));
+        else if(gold >= 30) s.append(Loc.t("Bank toward 50 for max interest unless you must stabilize.  ", "안정화가 급하지 않으면 최대 이자를 위해 50g까지 모으세요.  "));
+        else if(gold >= 20) s.append(Loc.t("Hold interest where you can.  ", "가능하면 이자 구간을 유지하세요.  "));
         // stage/level tempo
-        if(stage <= 2)       s.append("Stage 2: build econ, play your strongest board, don't roll.");
-        else if(stage == 3)  s.append("Stage 3: aim level 6 by 3-2; only roll if you're weak or low HP.");
-        else if(stage == 4)  s.append("Stage 4: the commit spot. Reroll lines slow-roll now; fast-8 lines level to 8 then roll.");
-        else if(stage >= 5)  s.append("Stage 5+: complete your final board and push levels for 5-costs.");
-        else if(level <= 6)  s.append("Level on curve; don't roll your econ away early.");
-        else                 s.append("Play to your board strength and HP.");
+        if(stage <= 2)       s.append(Loc.t("Stage 2: build econ, play your strongest board, don't roll.", "2스테이지: 경제를 키우고, 가장 강한 보드로 싸우며 리롤하지 마세요."));
+        else if(stage == 3)  s.append(Loc.t("Stage 3: aim level 6 by 3-2; only roll if you're weak or low HP.", "3스테이지: 3-2까지 레벨 6을 목표로, 약하거나 체력이 낮을 때만 리롤하세요."));
+        else if(stage == 4)  s.append(Loc.t("Stage 4: the commit spot. Reroll lines slow-roll now; fast-8 lines level to 8 then roll.", "4스테이지: 덱을 확정하는 구간. 리롤 덱은 슬로우 롤, 빠른 8레벨 덱은 8을 찍고 리롤하세요."));
+        else if(stage >= 5)  s.append(Loc.t("Stage 5+: complete your final board and push levels for 5-costs.", "5스테이지+: 최종 보드를 완성하고 5코스트를 위해 레벨을 올리세요."));
+        else if(level <= 6)  s.append(Loc.t("Level on curve; don't roll your econ away early.", "템포에 맞게 레벨을 올리고, 초반에 경제를 리롤로 날리지 마세요."));
+        else                 s.append(Loc.t("Play to your board strength and HP.", "보드 강도와 체력에 맞게 운영하세요."));
         return s.toString();
     }
 

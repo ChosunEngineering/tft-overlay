@@ -50,19 +50,26 @@ public final class PositionAdvisor {
         // pre-aim their assassin at the same corner every fight. Even round -> left.
         int round = roundOf(stageRound);
         boolean left = (round % 2) == 0;
-        p.carryCorner = left ? "BACK-LEFT corner" : "BACK-RIGHT corner";
+        p.carryCorner = left ? Loc.t("BACK-LEFT corner", "후열 왼쪽 구석") : Loc.t("BACK-RIGHT corner", "후열 오른쪽 구석");
 
         // ---- evergreen fundamentals ----
         if(!p.carry.isEmpty())
-            p.tips.add("Put " + p.carry + " in the " + p.carryCorner + ", on the very back row, hugging the wall — max distance from melee threats.");
+            p.tips.add(Loc.t("Put " + p.carry + " in the " + p.carryCorner + ", on the very back row, hugging the wall — max distance from melee threats.",
+                    p.carry + "는 " + p.carryCorner + ", 맨 뒷줄 벽 쪽에 두세요 — 근접 위협과 거리를 최대로."));
         else
-            p.tips.add("Put your main damage dealer in a back corner on the very back row — max distance from melee threats.");
-        p.tips.add("Switch the carry corner every round (scout first): a fixed corner lets the enemy pre-aim assassins and blitz hooks at it.");
+            p.tips.add(Loc.t("Put your main damage dealer in a back corner on the very back row — max distance from melee threats.",
+                    "메인 딜러를 맨 뒷줄 구석에 두세요 — 근접 위협과 거리를 최대로."));
+        p.tips.add(Loc.t("Switch the carry corner every round (scout first): a fixed corner lets the enemy pre-aim assassins and blitz hooks at it.",
+                "캐리 구석을 라운드마다 바꾸세요 (먼저 정찰): 고정 구석은 적 암살자·블리츠 후크의 표적이 됩니다."));
         if(!p.flankers.isEmpty())
-            p.tips.add("Flankers (" + join(p.flankers) + ") go on the opposite side / front corner so they reach the enemy backline, not your own front.");
-        p.tips.add("Spread 1 hex apart against AoE/Blitz boards; clump tight only when YOU have the AoE and they don't.");
-        p.tips.add("Drop your tankiest unit next to the carry corner as a body-block so divers eat the tank first.");
-        p.tips.add("Scout the lobby before the round: position to beat the board you're about to fight, then hit READY.");
+            p.tips.add(Loc.t("Flankers (" + join(p.flankers) + ") go on the opposite side / front corner so they reach the enemy backline, not your own front.",
+                    "측면 유닛 (" + join(p.flankers) + ")은 반대편/앞 구석에 두어 아군 전열이 아닌 적 후열에 닿게 하세요."));
+        p.tips.add(Loc.t("Spread 1 hex apart against AoE/Blitz boards; clump tight only when YOU have the AoE and they don't.",
+                "광역기/블리츠 상대는 1칸 간격으로 흩어지고, 상대에게 광역기가 없고 내 쪽에 있을 때만 뭉치세요."));
+        p.tips.add(Loc.t("Drop your tankiest unit next to the carry corner as a body-block so divers eat the tank first.",
+                "가장 단단한 유닛을 캐리 구석 옆에 두어 돌격형이 탱커를 먼저 치게 하세요."));
+        p.tips.add(Loc.t("Scout the lobby before the round: position to beat the board you're about to fight, then hit READY.",
+                "라운드 전에 로비를 정찰해 다음 상대 보드를 이길 배치를 하고 준비를 누르세요."));
 
         return p;
     }

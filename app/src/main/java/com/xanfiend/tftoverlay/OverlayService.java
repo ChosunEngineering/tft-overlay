@@ -63,7 +63,8 @@ public class OverlayService extends Service {
     private View imageScanView = null;
     private Bitmap imageScanBmp = null;
     private int devTapCount = 0; // taps on the version label toward unlocking dev tools
-    private static final String RELEASES_URL = "https://github.com/RvxDevLV/tft-overlay/releases/latest";
+    // This fork links only to its own repo for releases/updates.
+    private static final String RELEASES_URL = "https://github.com/ChosunEngineering/tft-overlay/releases";
 
     // Shop odds live in SetData so set updates stay one-file
     private static final int[][] ODDS = SetData.ODDS;
@@ -521,7 +522,7 @@ private boolean lastTapOk;
         c.setBackground(ui.box(0xF20B0709,40,BLOOD,3)); c.setPadding((int)(28*sig),(int)(18*sig),(int)(28*sig),(int)(18*sig));
         // all-seeing sigil over the wordmark
         TextView g=new TextView(this); g.setText("\u29BF"); g.setTextColor(BLOODL); g.setTextSize(22*sig); g.setGravity(Gravity.CENTER);
-        btnLabel=new TextView(this); btnLabel.setText("SCRY"); btnLabel.setTextColor(GOLD); btnLabel.setTextSize(8*sig);
+        btnLabel=new TextView(this); btnLabel.setText(Loc.t("SCRY","스캔")); btnLabel.setTextColor(GOLD); btnLabel.setTextSize(8*sig);
         btnLabel.setGravity(Gravity.CENTER); btnLabel.setLetterSpacing(0.25f); btnLabel.setPadding(0,2,0,0);
         c.addView(g); c.addView(btnLabel);
 
@@ -756,7 +757,7 @@ private boolean lastTapOk;
         int trustedNeed=Pool.xpToNext(lvl);
         int into=(xpNeed==trustedNeed && xpCur>=0) ? xpCur : 0;
         int goldToLvl=Pool.goldToNextLevel(lvl, into);
-        hudXpView.setText(trustedNeed<=0 ? "max" : goldToLvl+"g→"+(lvl+1));
+        hudXpView.setText(trustedNeed<=0 ? Loc.t("max","최대") : goldToLvl+"g→"+(lvl+1));
     }
 
     // After a drag, glide the floating button to the nearest screen edge so it
@@ -941,7 +942,7 @@ private boolean lastTapOk;
         sigil.setTextColor(BLOODL); sigil.setTextSize(16); sigil.setPadding(0,0,10,0);
         sigil.setShadowLayer(14,0,0,BLOODL);
         TextView title=new TextView(this);
-        title.setText(mode==5?"\u2694 BUILDS":mode==4?"\u2699 SETUP":mode==3?"\u00a7 GOLD":mode==2?"\u229e GUIDE":mode==1?"\u2738 ODDS":"\u2738 POOL");
+        title.setText(mode==5?Loc.t("\u2694 BUILDS","\u2694 빌드"):mode==4?Loc.t("\u2699 SETUP","\u2699 설정"):mode==3?Loc.t("\u00a7 GOLD","\u00a7 골드"):mode==2?Loc.t("\u229e GUIDE","\u229e 가이드"):mode==1?Loc.t("\u2738 ODDS","\u2738 확률"):Loc.t("\u2738 POOL","\u2738 풀"));
         title.setTextColor(BLOODL); title.setTextSize(ui.ts(14)); title.setTypeface(null, android.graphics.Typeface.BOLD);
         title.setLetterSpacing(0.08f);
         title.setShadowLayer(12,0,0,BLOOD);
@@ -952,15 +953,15 @@ private boolean lastTapOk;
         verTv.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){
             if(pool.isDevMode()){
                 if(++devTapCount>=7){ pool.setDevMode(false); devTapCount=0;
-                    Toast.makeText(OverlayService.this,"Dev tools hidden",Toast.LENGTH_SHORT).show();
+                    Toast.makeText(OverlayService.this,Loc.t("Dev tools hidden","개발 도구 숨김"),Toast.LENGTH_SHORT).show();
                     if(mode==4) showPanel(); }
                 return;
             }
             if(++devTapCount>=7){ pool.setDevMode(true); devTapCount=0;
-                Toast.makeText(OverlayService.this,"Dev tools unlocked (SETUP tab)",Toast.LENGTH_SHORT).show();
+                Toast.makeText(OverlayService.this,Loc.t("Dev tools unlocked (SETUP tab)","개발 도구 잠금 해제됨 (설정 탭)"),Toast.LENGTH_SHORT).show();
                 if(mode==4) showPanel(); }
             else if(devTapCount>=4)
-                Toast.makeText(OverlayService.this,(7-devTapCount)+" more to unlock dev tools",Toast.LENGTH_SHORT).show();
+                Toast.makeText(OverlayService.this,Loc.t((7-devTapCount)+" more to unlock dev tools", "개발 도구 잠금 해제까지 "+(7-devTapCount)+"번 더"),Toast.LENGTH_SHORT).show();
         }});
         TextView close=new TextView(this); close.setText("\u2715"); close.setTextColor(BONE); close.setTextSize(18);
         close.setGravity(Gravity.CENTER); close.setBackground(ui.box(BLOOD,6,BLOODL,2)); close.setPadding(22,14,22,14);
@@ -983,7 +984,7 @@ private boolean lastTapOk;
         LinearLayout tabs=new LinearLayout(this); tabs.setOrientation(LinearLayout.HORIZONTAL); tabs.setPadding(0,10,0,2);
         int[] tabModes={0,1,5,2,3,4}; // Pool | Odds | Builds | Guide | Gold | Setup
         String[] tabGlyphs={"\u25a6","\u2738","\u2694","\u229e","\u00a7","\u2699"};
-        String[] tabNames={"POOL","ODDS","BUILDS","GUIDE","GOLD","SETUP"};
+        String[] tabNames=Loc.ko()?new String[]{"풀","확률","빌드","가이드","골드","설정"}:new String[]{"POOL","ODDS","BUILDS","GUIDE","GOLD","SETUP"};
         for(int t=0;t<tabModes.length;t++){
             final int tm=tabModes[t]; boolean on=mode==tm;
             LinearLayout tabWrap=new LinearLayout(this); tabWrap.setOrientation(LinearLayout.VERTICAL);
@@ -1029,7 +1030,7 @@ private boolean lastTapOk;
         // level row (4-10) -- only relevant for pool/odds tabs
         if(mode<=1){
         LinearLayout lvl=new LinearLayout(this); lvl.setPadding(0,12,0,12);
-        TextView ll=new TextView(this); ll.setText("LVL"); ll.setTextColor(ASH); ll.setTextSize(10); ll.setGravity(Gravity.CENTER); ll.setPadding(0,0,8,0);
+        TextView ll=new TextView(this); ll.setText(Loc.t("LVL","레벨")); ll.setTextColor(ASH); ll.setTextSize(10); ll.setGravity(Gravity.CENTER); ll.setPadding(0,0,8,0);
         ll.setLayoutParams(new LinearLayout.LayoutParams(-2,-1)); lvl.addView(ll);
         int[] L={4,5,6,7,8,9,10};
         for(int i=0;i<L.length;i++){
@@ -1044,7 +1045,7 @@ private boolean lastTapOk;
         }
         content.addView(lvl);
         TextView lvlHint=new TextView(this);
-        lvlHint.setText("set by scrying · tap to override");
+        lvlHint.setText(Loc.t("set by scrying · tap to override", "스캔으로 자동 설정 · 탭해서 수정"));
         lvlHint.setTextColor(DIM); lvlHint.setTextSize(9); lvlHint.setGravity(Gravity.CENTER);
         lvlHint.setPadding(0,0,0,4);
         content.addView(lvlHint);
@@ -1108,11 +1109,11 @@ private boolean lastTapOk;
             ng.setBackground(ui.box(0xFF1A1400,8,GOLD,2)); ng.setPadding(12,10,12,10);
             LinearLayout.LayoutParams ngl=new LinearLayout.LayoutParams(-1,-2); ngl.setMargins(0,0,0,8); ng.setLayoutParams(ngl);
             TextView ngTv=new TextView(this);
-            ngTv.setText("\u2609 New game? The pool still holds last game's data.");
+            ngTv.setText(Loc.t("\u2609 New game? The pool still holds last game's data.", "\u2609 새 게임인가요? 풀에 지난 게임 기록이 남아 있습니다."));
             ngTv.setTextColor(GOLD); ngTv.setTextSize(11);
             ngTv.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1f));
             ng.addView(ngTv);
-            TextView ngYes=new TextView(this); ngYes.setText("RESET");
+            TextView ngYes=new TextView(this); ngYes.setText(Loc.t("RESET","초기화"));
             ngYes.setTextColor(BONE); ngYes.setTextSize(11); ngYes.setTypeface(null,android.graphics.Typeface.BOLD);
             ngYes.setBackground(ui.box(BLOOD,6,BLOODL,2)); ngYes.setPadding(18,8,18,8);
             ui.pressFeedback(ngYes);
@@ -1167,7 +1168,7 @@ private boolean lastTapOk;
         if(isAugNow){
             int augNum=(glStageN==2)?1:(glStageN==3)?2:3;
             TextView augBnr=new TextView(this);
-            augBnr.setText("★ Augment offer "+augNum+"/3  ·  tap for tier ratings");
+            augBnr.setText(Loc.t("★ Augment offer "+augNum+"/3  ·  tap for tier ratings", "★ 증강 선택 "+augNum+"/3  ·  탭하여 등급 보기"));
             augBnr.setTextColor(0xFF0A0800); augBnr.setTextSize(11);
             augBnr.setTypeface(null,android.graphics.Typeface.BOLD); augBnr.setGravity(Gravity.CENTER);
             augBnr.setBackground(ui.box(GOLD,6,0xFFE8C030,2)); augBnr.setPadding(10,8,10,8);
@@ -1188,10 +1189,10 @@ private boolean lastTapOk;
             if(pool.oppCount(ch)>=2 && pool.remaining(ch)<=3) hotList.add(ch);
         }
         if(!hotList.isEmpty()){
-            StringBuilder sb=new StringBuilder("⚠ CONTESTED:");
+            StringBuilder sb=new StringBuilder(Loc.t("⚠ CONTESTED:", "⚠ 경합 중:"));
             for(int i=0;i<hotList.size();i++){
                 if(i>0) sb.append(" ·");
-                sb.append(" ").append(hotList.get(i)).append("(").append(pool.remaining(hotList.get(i))).append(" left)");
+                sb.append(" ").append(hotList.get(i)).append("(").append(pool.remaining(hotList.get(i))).append(Loc.t(" left)", "장 남음)"));
             }
             TextView alertTv=new TextView(this);
             alertTv.setText(sb.toString());
@@ -1208,11 +1209,11 @@ private boolean lastTapOk;
             if(need>0 && need<=2 && pool.remaining(ch)>=need) nearStar.add(ch);
         }
         if(!nearStar.isEmpty()){
-            StringBuilder nsb=new StringBuilder("★★ close:");
+            StringBuilder nsb=new StringBuilder(Loc.t("★★ close:", "★★ 임박:"));
             for(int i=0;i<nearStar.size();i++){
                 String ch=nearStar.get(i); int need=3-pool.seenCount(ch);
                 if(i>0) nsb.append("  ·");
-                nsb.append(" ").append(ch).append(" (").append(need).append(" more)");
+                nsb.append(" ").append(ch).append(" (").append(need).append(Loc.t(" more)", "장 더)"));
             }
             TextView nearTv=new TextView(this); nearTv.setText(nsb.toString());
             nearTv.setTextColor(GOLD); nearTv.setTextSize(11); nearTv.setGravity(Gravity.CENTER);
@@ -1228,11 +1229,11 @@ private boolean lastTapOk;
             if(sc>=7 && need<=2 && pool.remaining(ch)>=need && Pool.costOf(ch)<5) near3Star.add(ch);
         }
         if(!near3Star.isEmpty()){
-            StringBuilder n3b=new StringBuilder("★★★ close:");
+            StringBuilder n3b=new StringBuilder(Loc.t("★★★ close:", "★★★ 임박:"));
             for(int i=0;i<near3Star.size();i++){
                 String ch=near3Star.get(i); int need=9-pool.seenCount(ch);
                 if(i>0) n3b.append("  ·");
-                n3b.append(" ").append(ch).append(" (").append(need).append(" more)");
+                n3b.append(" ").append(ch).append(" (").append(need).append(Loc.t(" more)", "장 더)"));
             }
             TextView near3Tv=new TextView(this); near3Tv.setText(n3b.toString());
             near3Tv.setTextColor(ASH); near3Tv.setTextSize(11); near3Tv.setGravity(Gravity.CENTER);
@@ -1246,7 +1247,7 @@ private boolean lastTapOk;
         if(!pinnedName.isEmpty() && pool.remaining(pinnedName)<=6 && pool.seenCount(pinnedName)<9){
             int remLeft=pool.remaining(pinnedName);
             TextView bailTv=new TextView(this);
-            bailTv.setText("BAIL?  ·  "+pinnedName+": only "+remLeft+" left in pool  ·  not 2-starred yet");
+            bailTv.setText(Loc.t("BAIL?  ·  "+pinnedName+": only "+remLeft+" left in pool  ·  not 2-starred yet", "전환?  ·  "+pinnedName+": 풀에 "+remLeft+"장뿐  ·  아직 2성 전"));
             bailTv.setTextColor(GOLD); bailTv.setTextSize(11); bailTv.setGravity(Gravity.CENTER);
             bailTv.setBackground(ui.box(0xFF1A1400,6,GOLD,2)); bailTv.setPadding(10,8,10,8);
             LinearLayout.LayoutParams bl=new LinearLayout.LayoutParams(-1,-2); bl.setMargins(0,0,0,6); bailTv.setLayoutParams(bl);
@@ -1264,7 +1265,7 @@ private boolean lastTapOk;
                     double phit=RollMath.hitChances(plv,pco,Math.min(prem,ptier),ptier,pgold,1)[0];
                     int ppct=(int)Math.round(phit*100);
                     TextView rollTv=new TextView(this);
-                    rollTv.setText("★ "+pinnedName+": ~"+ppct+"% to hit with "+pgold+"g at Lv "+plv);
+                    rollTv.setText(Loc.t("★ "+pinnedName+": ~"+ppct+"% to hit with "+pgold+"g at Lv "+plv, "★ "+pinnedName+": Lv "+plv+", "+pgold+"g로 약 "+ppct+"% 확률"));
                     rollTv.setTextColor(ppct>=70?GREEN:ppct>=40?GOLD:ASH);
                     rollTv.setTextSize(11); rollTv.setGravity(Gravity.CENTER);
                     rollTv.setBackground(ui.box(CARD,6,ppct>=70?GREEN:ppct>=40?GOLD:EDGE,ppct>=70?2:1));
@@ -1286,11 +1287,11 @@ private boolean lastTapOk;
         if(!tracked.isEmpty()){
             // inline header with sort toggle
             LinearLayout thdr=new LinearLayout(this); thdr.setOrientation(LinearLayout.HORIZONTAL); thdr.setGravity(android.view.Gravity.CENTER_VERTICAL); thdr.setPadding(2,12,0,7);
-            TextView thdrTxt=new TextView(this); thdrTxt.setText("◇ TRACKING ("+tracked.size()+")");
+            TextView thdrTxt=new TextView(this); thdrTxt.setText(Loc.t("◇ TRACKING ("+tracked.size()+")", "◇ 추적 중 ("+tracked.size()+")"));
             thdrTxt.setTextColor(ASH); thdrTxt.setTextSize(10); thdrTxt.setLetterSpacing(0.08f); thdrTxt.setTypeface(null,android.graphics.Typeface.BOLD);
             thdrTxt.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1f));
             TextView tSortBtn=new TextView(this);
-            tSortBtn.setText(trackingByScarcity?"↕ scarce":"↕ contest");
+            tSortBtn.setText(trackingByScarcity?Loc.t("↕ scarce","↕ 희소순"):Loc.t("↕ contest","↕ 경합순"));
             tSortBtn.setTextColor(trackingByScarcity?GOLD:DIM); tSortBtn.setTextSize(10);
             tSortBtn.setPadding(8,4,8,4); tSortBtn.setBackground(ui.box(CARD,4,trackingByScarcity?GOLD:EDGE,1));
             tSortBtn.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){ trackingByScarcity=!trackingByScarcity; showPanel(); }});
@@ -1304,7 +1305,7 @@ private boolean lastTapOk;
                 for(String n:tCopySnap){ if(sb.length()>0) sb.append(", "); sb.append(n).append(" x").append(pool.seenCount(n)); }
                 android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(android.content.Context.CLIPBOARD_SERVICE);
                 cm.setPrimaryClip(android.content.ClipData.newPlainText("pool",sb.toString()));
-                Toast.makeText(OverlayService.this,"Pool list copied",Toast.LENGTH_SHORT).show();
+                Toast.makeText(OverlayService.this,Loc.t("Pool list copied","풀 목록 복사됨"),Toast.LENGTH_SHORT).show();
             }});
             thdr.addView(thdrTxt); thdr.addView(tSortBtn); thdr.addView(tCopyBtn);
             root.addView(thdr);
@@ -1324,32 +1325,32 @@ private boolean lastTapOk;
                 wrapper.addView(tcell);
                 int remLeft=pool.remaining(tn);
                 TextView remTv=new TextView(this);
-                remTv.setText(remLeft==0?"none left":remLeft+" left");
+                remTv.setText(remLeft==0?Loc.t("none left","남은 장 없음"):Loc.t(remLeft+" left", remLeft+"장 남음"));
                 remTv.setTextColor(remLeft==0?BLOODL:remLeft<=3?BLOODL:remLeft<=6?GOLD:DIM);
                 remTv.setTextSize(9); remTv.setGravity(Gravity.CENTER); remTv.setPadding(0,1,0,1);
                 wrapper.addView(remTv);
                 int seen2=pool.seenCount(tn); int need2=Math.max(0,3-seen2);
                 if(need2>0 && need2<=2 && remLeft>=need2){
                     TextView starTv=new TextView(this);
-                    starTv.setText(need2+" more → ★★");
+                    starTv.setText(Loc.t(need2+" more → ★★", need2+"장 더 → ★★"));
                     starTv.setTextColor(need2==1?GOLD:ASH);
                     starTv.setTextSize(9); starTv.setGravity(Gravity.CENTER); starTv.setPadding(0,0,0,1);
                     wrapper.addView(starTv);
                     if(need2==1 && fc>0 && pool.getGold()>=fc){
-                        TextView buyTv=new TextView(this); buyTv.setText("✓ buy now!");
+                        TextView buyTv=new TextView(this); buyTv.setText(Loc.t("✓ buy now!","✓ 지금 구매!"));
                         buyTv.setTextColor(GREEN); buyTv.setTextSize(9); buyTv.setGravity(Gravity.CENTER); buyTv.setPadding(0,0,0,3);
                         wrapper.addView(buyTv);
                     }
                 } else if(seen2>=9){
                     TextView star3dTv=new TextView(this);
-                    star3dTv.setText("★★★ 3-starred");
+                    star3dTv.setText(Loc.t("★★★ 3-starred","★★★ 3성 완료"));
                     star3dTv.setTextColor(GOLD);
                     star3dTv.setTextSize(9); star3dTv.setGravity(Gravity.CENTER); star3dTv.setPadding(0,0,0,3);
                     wrapper.addView(star3dTv);
                 } else if(seen2>=3 && seen2<9 && fc<5){
                     int need3=9-seen2;
                     TextView star3Tv=new TextView(this);
-                    star3Tv.setText(need3+" more → ★★★");
+                    star3Tv.setText(Loc.t(need3+" more → ★★★", need3+"장 더 → ★★★"));
                     star3Tv.setTextColor(need3<=2?GOLD:need3<=4?ASH:DIM);
                     star3Tv.setTextSize(9); star3Tv.setGravity(Gravity.CENTER); star3Tv.setPadding(0,0,0,3);
                     wrapper.addView(star3Tv);
@@ -1364,26 +1365,26 @@ private boolean lastTapOk;
         // reads gold, level and every unit; the chips further down exist only to
         // amend the rare miss.
         boolean accAvail=Build.VERSION.SDK_INT>=31&&TFTAccessibilityService.instance!=null;
-        ui.addSecHdr(root, "\u26e7 THE RITE", GOLD);
+        ui.addSecHdr(root, Loc.t("\u26e7 THE RITE", "\u26e7 정찰 의식"), GOLD);
         if(!pool.getStageRound().isEmpty()){
             TextView stTv=new TextView(this);
-            stTv.setText("last scryed at stage "+pool.getStageRound());
+            stTv.setText(Loc.t("last scryed at stage "+pool.getStageRound(), "마지막 스캔: "+pool.getStageRound()+" 스테이지"));
             stTv.setTextColor(DIM); stTv.setTextSize(9); stTv.setPadding(2,0,2,4);
             root.addView(stTv);
         }
 
         if(autoScanPending){
             int total=autoTapProbes.size(); int done=autoTapIndex;
-            String prog=total>0?(done+"/"+total+" hexes"):"starting...";
-            String label="\u29bf Scrying your board: "+prog+" \u00b7 tap STOP to end";
+            String prog=total>0?Loc.t(done+"/"+total+" hexes", done+"/"+total+" 칸"):Loc.t("starting...", "시작 중...");
+            String label=Loc.t("\u29bf Scrying your board: "+prog+" \u00b7 tap STOP to end", "\u29bf 보드 스캔 중: "+prog+" \u00b7 중지하려면 STOP 탭");
             TextView asActive=new TextView(this); asActive.setText(label);
             asActive.setTextColor(GOLD); asActive.setTextSize(12); asActive.setGravity(Gravity.CENTER);
             asActive.setBackground(ui.box(BLOOD,6,BLOODL,2)); asActive.setPadding(0,12,0,12);
             LinearLayout.LayoutParams asal=new LinearLayout.LayoutParams(-1,-2); asal.setMargins(0,0,0,4); asActive.setLayoutParams(asal);
             root.addView(asActive);
         } else {
-            LinearLayout asBtn=ritualBtn("\u29bf SCRY MY BOARD",
-                    "level \u00b7 gold \u00b7 every unit",
+            LinearLayout asBtn=ritualBtn(Loc.t("\u29bf SCRY MY BOARD", "\u29bf 내 보드 스캔"),
+                    Loc.t("level \u00b7 gold \u00b7 every unit", "레벨 · 골드 · 모든 유닛"),
                     accAvail?BLOOD:0xFF0D0909, accAvail?BLOODL:DIM, accAvail);
             LinearLayout.LayoutParams asl=new LinearLayout.LayoutParams(-1,-2); asl.setMargins(0,0,0,4); asBtn.setLayoutParams(asl);
             asBtn.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){
@@ -1396,16 +1397,16 @@ private boolean lastTapOk;
             final java.util.List<String> huntList=pool.getHunt();
             if(huntMode){
                 TextView huntActive=new TextView(this);
-                huntActive.setText("\u2726 The hunt is on \u2014 marked champs are bought on sight \u00b7 tap the STOP button to end (the sigil just opens this panel)");
+                huntActive.setText(Loc.t("\u2726 The hunt is on \u2014 marked champs are bought on sight \u00b7 tap the STOP button to end (the sigil just opens this panel)", "\u2726 사냥 중 \u2014 표시한 챔피언이 보이면 자동 구매 · 끝내려면 STOP 버튼 탭 (문양은 패널만 엽니다)"));
                 huntActive.setTextColor(GOLD); huntActive.setTextSize(12); huntActive.setGravity(Gravity.CENTER);
                 huntActive.setBackground(ui.box(BLOOD,6,GOLD,2)); huntActive.setPadding(0,12,0,12);
                 LinearLayout.LayoutParams hal=new LinearLayout.LayoutParams(-1,-2); hal.setMargins(0,0,0,4); huntActive.setLayoutParams(hal);
                 root.addView(huntActive);
             } else {
                 String huntSub=huntList.isEmpty()
-                        ? "hold a champ's name below to mark prey"
-                        : "auto-buys: "+joinNames(huntList);
-                LinearLayout huntBtn=ritualBtn("\u2726 BEGIN THE HUNT \u00b7 AUTO-BUY",huntSub,
+                        ? Loc.t("hold a champ's name below to mark prey", "아래에서 챔피언 이름을 길게 눌러 사냥감 지정")
+                        : Loc.t("auto-buys: ", "자동 구매: ")+joinNames(huntList);
+                LinearLayout huntBtn=ritualBtn(Loc.t("\u2726 BEGIN THE HUNT \u00b7 AUTO-BUY", "\u2726 사냥 시작 · 자동 구매"),huntSub,
                         accAvail&&!huntList.isEmpty()?0xFF1A1400:0xFF0D0909,
                         accAvail&&!huntList.isEmpty()?GOLD:DIM, accAvail&&!huntList.isEmpty());
                 LinearLayout.LayoutParams hbl=new LinearLayout.LayoutParams(-1,-2); hbl.setMargins(0,0,0,4); huntBtn.setLayoutParams(hbl);
@@ -1418,35 +1419,35 @@ private boolean lastTapOk;
                 // hunt has nothing to buy. (Unmarking one at a time is a long-press on
                 // the name, which is easy to miss — this is the obvious off switch.)
                 if(!huntList.isEmpty()){
-                    root.addView(ui.miniChip("✕ clear auto-buy marks ("+huntList.size()+")",
+                    root.addView(ui.miniChip(Loc.t("✕ clear auto-buy marks ("+huntList.size()+")", "✕ 자동 구매 표시 해제 ("+huntList.size()+")"),
                         new View.OnClickListener(){ public void onClick(View v){
                             pool.clearHunt(); buzz();
-                            Toast.makeText(OverlayService.this,"Auto-buy off — all marks cleared",Toast.LENGTH_SHORT).show();
+                            Toast.makeText(OverlayService.this,Loc.t("Auto-buy off — all marks cleared","자동 구매 끔 — 표시 모두 해제"),Toast.LENGTH_SHORT).show();
                             showPanel();
                         }}));
                 }
             }
             if(!huntBuys.isEmpty()){
                 TextView hb=new TextView(this);
-                hb.setText("\u2726 hunted down: "+joinNames(huntBuys));
+                hb.setText(Loc.t("\u2726 hunted down: ", "\u2726 사냥 완료: ")+joinNames(huntBuys));
                 hb.setTextColor(GOLD); hb.setTextSize(10); hb.setPadding(2,0,2,4);
                 root.addView(hb);
             }
 
             TextView autoHint=new TextView(this);
-            autoHint.setText("\u2726  the rite reads gold, level and every unit by itself \u2014 nothing to type");
+            autoHint.setText(Loc.t("\u2726  the rite reads gold, level and every unit by itself \u2014 nothing to type", "\u2726  골드·레벨·모든 유닛을 자동으로 읽습니다 \u2014 입력할 것이 없습니다"));
             autoHint.setTextColor(DIM); autoHint.setTextSize(9); autoHint.setGravity(Gravity.CENTER);
             autoHint.setPadding(2,0,2,6); root.addView(autoHint);
 
             if(!accAvail){
-                TextView accHint=new TextView(this); accHint.setText("Enable Accessibility in SETUP tab to use scan features");
+                TextView accHint=new TextView(this); accHint.setText(Loc.t("Enable Accessibility in SETUP tab to use scan features", "스캔 기능을 쓰려면 설정 탭에서 접근성을 켜 주세요"));
                 accHint.setTextColor(DIM); accHint.setTextSize(10); accHint.setPadding(2,0,2,4); root.addView(accHint);
             }
         }
 
         // auto scan results
         if(!autoScanResults.isEmpty()){
-        ui.addSecHdr(root, "REVEALED · YOUR BOARD  ("+autoScanResults.size()+")", GOLD);
+        ui.addSecHdr(root, Loc.t("REVEALED · YOUR BOARD  (", "판독된 내 보드  (")+autoScanResults.size()+")", GOLD);
             if(autoScanGold>=0||autoScanLevel>=0){
                 StringBuilder glSb2=new StringBuilder();
                 if(autoScanLevel>=0) glSb2.append("Lv ").append(autoScanLevel);
@@ -1466,31 +1467,32 @@ private boolean lastTapOk;
             asrTv.setTextColor(BONE); asrTv.setTextSize(12); asrTv.setPadding(2,0,2,4); root.addView(asrTv);
             if(anyVisual){
                 TextView visHint=new TextView(this);
-                visHint.setText("≈ = recognized by sprite, no tap needed");
+                visHint.setText(Loc.t("≈ = recognized by sprite, no tap needed", "≈ = 스프라이트로 자동 인식, 탭 불필요"));
                 visHint.setTextColor(DIM); visHint.setTextSize(9); visHint.setPadding(2,0,2,4);
                 root.addView(visHint);
             }
-            root.addView(ui.miniChip("⎘ copy board", new View.OnClickListener(){ public void onClick(View v){
+            root.addView(ui.miniChip(Loc.t("⎘ copy board", "⎘ 보드 복사"), new View.OnClickListener(){ public void onClick(View v){
                 StringBuilder cb=new StringBuilder();
                 for(String s:autoScanResults){ if(cb.length()>0) cb.append(" · "); cb.append(s); }
                 android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(android.content.Context.CLIPBOARD_SERVICE);
                 cm.setPrimaryClip(android.content.ClipData.newPlainText("tft-board",cb.toString()));
-                Toast.makeText(OverlayService.this,"Board copied",Toast.LENGTH_SHORT).show();
+                Toast.makeText(OverlayService.this,Loc.t("Board copied","보드 복사됨"),Toast.LENGTH_SHORT).show();
             }}));
-            root.addView(ui.miniChip("✕ clear results", new View.OnClickListener(){ public void onClick(View v){ autoScanResults.clear(); showPanel(); }}));
+            root.addView(ui.miniChip(Loc.t("✕ clear results", "✕ 결과 지우기"), new View.OnClickListener(){ public void onClick(View v){ autoScanResults.clear(); showPanel(); }}));
         }
 
         // \u2720 GRIMOIRE \u2014 the manual chips. The rite records everything by itself;
         // these remain only to amend the rare miss (a unit the scry could not
         // read, or freeing copies when a player dies).
-        ui.addSecHdr(root, "\u2720 GRIMOIRE \u00B7 CORRECTIONS", GOLD);
+        ui.addSecHdr(root, Loc.t("\u2720 GRIMOIRE \u00B7 CORRECTIONS", "\u2720 마법서 \u00b7 수동 보정"), GOLD);
         // full how-to card only while the grimoire is untouched (first game);
         // afterwards a single hint line keeps the tab lean
         if(pool.isEmpty()){
             LinearLayout howCard=new LinearLayout(this); howCard.setOrientation(LinearLayout.VERTICAL);
             howCard.setBackground(ui.box(CARD,8,EDGE,1)); howCard.setPadding(14,11,14,11);
             LinearLayout.LayoutParams hcl=new LinearLayout.LayoutParams(-1,-2); hcl.setMargins(0,4,0,8); howCard.setLayoutParams(hcl);
-            String[] howItems={"The rite records all \u2014 touch these only to amend it","Tap a name = +1 copy seen","Tap the count badge = \u22121 copy","Tap the \u25C9 badge = +1 player contesting","Hold a name = mark \u2726 prey for THE HUNT (auto-buy)"};
+            String[] howItems=Loc.ko()?new String[]{"의식이 모두 기록합니다 \u2014 아래는 보정용입니다","이름 탭 = 본 카드 +1","숫자 배지 탭 = 카드 \u22121","\u25C9 배지 탭 = 경합 플레이어 +1","이름 길게 누르기 = \u2726 사냥감 지정 (자동 구매)"}
+                    :new String[]{"The rite records all \u2014 touch these only to amend it","Tap a name = +1 copy seen","Tap the count badge = \u22121 copy","Tap the \u25C9 badge = +1 player contesting","Hold a name = mark \u2726 prey for THE HUNT (auto-buy)"};
             for(String h:howItems){
                 TextView hv=new TextView(this); hv.setText("\u2726  "+h);
                 hv.setTextColor(ASH); hv.setTextSize(10); hv.setPadding(0,2,0,2); hv.setLineSpacing(2,1f); howCard.addView(hv);
@@ -1498,7 +1500,7 @@ private boolean lastTapOk;
             root.addView(howCard);
         } else {
             TextView howHint=new TextView(this);
-            howHint.setText("tap +1 \u00B7 count badge \u22121 \u00B7 \u25C9 +1 contest \u00B7 hold = \u2726 auto-buy mark");
+            howHint.setText(Loc.t("tap +1 \u00B7 count badge \u22121 \u00B7 \u25C9 +1 contest \u00B7 hold = \u2726 auto-buy mark", "탭 +1 \u00b7 숫자 \u22121 \u00b7 \u25C9 경합 +1 \u00b7 길게 누르기 = \u2726 자동 구매 표시"));
             howHint.setTextColor(DIM); howHint.setTextSize(9); howHint.setPadding(2,2,2,8);
             root.addView(howHint);
         }
@@ -1506,7 +1508,7 @@ private boolean lastTapOk;
         // RECENT: the champs you've tapped this game, for instant re-tapping
         java.util.List<String> rec = pool.recentList();
         if(!rec.isEmpty()){
-        ui.addSecHdr(root, "RECENT", GOLD);
+        ui.addSecHdr(root, Loc.t("RECENT", "최근"), GOLD);
 
             LinearLayout rrow=null;
             for(int j=0;j<rec.size();j++){
@@ -1525,7 +1527,7 @@ private boolean lastTapOk;
         }
 
         ui.pickRow(root,
-            new String[]{"ALL","1◈","2◈","3◈","4◈","5◈"},
+            Loc.ko()?new String[]{"전체","1◈","2◈","3◈","4◈","5◈"}:new String[]{"ALL","1◈","2◈","3◈","4◈","5◈"},
             new int[]{0,1,2,3,4,5},
             poolFilter, 10,
             new Ui.PickSetter(){ public void pick(int v){ poolFilter=v; showPanel(); }});
@@ -1554,7 +1556,7 @@ private boolean lastTapOk;
             for(final String tr:chips){
                 boolean sel = tr==null ? poolTraitFilter==null : tr.equals(poolTraitFilter);
                 TextView ch=new TextView(this);
-                ch.setText(tr==null?"ALL":tr);
+                ch.setText(tr==null?Loc.t("ALL","전체"):tr);
                 ch.setTextSize(ui.ts(10));
                 ch.setTextColor(sel?BONE:ASH);
                 ch.setTypeface(null, sel?android.graphics.Typeface.BOLD:android.graphics.Typeface.NORMAL);
@@ -1570,7 +1572,7 @@ private boolean lastTapOk;
             root.addView(hs);
         } else {
             TextView hint=new TextView(this);
-            hint.setText("☆ scry champions to unlock trait filters here");
+            hint.setText(Loc.t("☆ scry champions to unlock trait filters here", "☆ 챔피언을 스캔하면 여기서 특성 필터를 쓸 수 있습니다"));
             hint.setTextColor(DIM); hint.setTextSize(ui.ts(9)); hint.setPadding(4,6,0,4);
             root.addView(hint);
         }
@@ -1580,10 +1582,10 @@ private boolean lastTapOk;
         int gmPool=pool.getGameMode();
         if(gmPool!=0){
             TextView gmTv=new TextView(this);
-            gmTv.setText(gmPool==1?"⚔ HYPER ROLL — same shared pool · no interest, XP is automatic"
-                    :gmPool==2?"⚔ DOUBLE UP — pool shared by all 8 players; your partner's copies drain it too"
-                    :gmPool==3?"⚔ TOCKER'S TRIALS — PvE: no enemy players contest this pool"
-                    :"⚔ EVENT — this mode's own champion pool ("+SetData.SET_NAME+")");
+            gmTv.setText(gmPool==1?Loc.t("⚔ HYPER ROLL — same shared pool · no interest, XP is automatic","⚔ 하이퍼 롤 — 같은 공유 풀 · 이자 없음, XP 자동")
+                    :gmPool==2?Loc.t("⚔ DOUBLE UP — pool shared by all 8 players; your partner's copies drain it too","⚔ 더블 업 — 8명이 풀을 공유하며 파트너가 산 카드도 풀에서 빠집니다")
+                    :gmPool==3?Loc.t("⚔ TOCKER'S TRIALS — PvE: no enemy players contest this pool","⚔ 토커스 트라이얼 — PvE: 이 풀을 경합하는 적 플레이어가 없습니다")
+                    :Loc.t("⚔ EVENT — this mode's own champion pool (","⚔ 이벤트 — 이 모드 전용 챔피언 풀 (")+SetData.SET_NAME+")");
             gmTv.setTextColor(GOLD); gmTv.setTextSize(ui.ts(9)); gmTv.setPadding(4,4,0,6);
             root.addView(gmTv);
         }
@@ -1598,7 +1600,7 @@ private boolean lastTapOk;
         }
         if(tierList.isEmpty()) continue;
         int tierLeft=0; for(String n:tierList) tierLeft+=pool.remaining(n);
-        ui.addSecHdr(root, cost+"-COST  ·  "+tierLeft+" left", COSTC[cost]);
+        ui.addSecHdr(root, cost+"-COST  ·  "+tierLeft+Loc.t(" left", "장 남음"), COSTC[cost]);
 
             LinearLayout row=null;
             for(int j=0;j<tierList.size();j++){
@@ -1612,7 +1614,7 @@ private boolean lastTapOk;
             if(row!=null){ int fillN=(3-(tierList.size()%3))%3; for(int k=0;k<fillN;k++){ View sp=new View(this); sp.setLayoutParams(new LinearLayout.LayoutParams(0,1,1f)); row.addView(sp);} }
         }
         // reset pool: clears seen/opp tracking only — keeps gold, HP, streak, stage
-        final TextView rp=new TextView(this); rp.setText("RESET POOL");
+        final TextView rp=new TextView(this); rp.setText(Loc.t("RESET POOL","풀 초기화"));
         rp.setTextColor(DIM); rp.setTextSize(12); rp.setGravity(Gravity.CENTER); rp.setPadding(0,10,0,10);
         rp.setBackground(ui.box(CARD,6,EDGE,1));
         LinearLayout.LayoutParams rpl=new LinearLayout.LayoutParams(-1,-2); rpl.setMargins(0,18,0,4); rp.setLayoutParams(rpl);
@@ -1620,10 +1622,10 @@ private boolean lastTapOk;
             boolean armed=false;
             public void onClick(View v){
                 if(armed){ pool.resetPool(); buzz(); showPanel(); return; }
-                armed=true; rp.setText("CONFIRM RESET POOL  (tap again)");
+                armed=true; rp.setText(Loc.t("CONFIRM RESET POOL  (tap again)","풀 초기화 확인  (한 번 더 탭)"));
                 rp.setTextColor(BLOODL); rp.setBackground(ui.box(0xFF1A0806,6,BLOODL,2));
                 rp.postDelayed(new Runnable(){ public void run(){
-                    armed=false; rp.setText("RESET POOL");
+                    armed=false; rp.setText(Loc.t("RESET POOL","풀 초기화"));
                     rp.setTextColor(DIM); rp.setBackground(ui.box(CARD,6,EDGE,1));
                 }}, 3000);
             }
@@ -1631,7 +1633,7 @@ private boolean lastTapOk;
         root.addView(rp);
 
         // big done button
-        Button done=new Button(this); done.setText("DONE"); done.setAllCaps(false);
+        Button done=new Button(this); done.setText(Loc.t("DONE","완료")); done.setAllCaps(false);
         done.setBackground(ui.box(BLOOD,6,BLOODL,2)); done.setTextColor(BONE); done.setTextSize(15); done.setTypeface(null, android.graphics.Typeface.BOLD);
         done.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){ itemA=-1; itemB=-1; closePanel(); } });
         LinearLayout.LayoutParams dl=new LinearLayout.LayoutParams(-1,-2); dl.setMargins(0,14,0,0); done.setLayoutParams(dl);
@@ -1670,7 +1672,7 @@ private boolean lastTapOk;
     void refreshUndoBar(){
         if(undoBar==null) return;
         if(undoAction!=null){
-            undoBar.setText("↶ undo  "+undoLabel);
+            undoBar.setText(Loc.t("↶ undo  ", "↶ 실행 취소  ")+undoLabel);
             undoBar.setVisibility(View.VISIBLE);
         } else {
             undoBar.setVisibility(View.GONE);
@@ -1687,8 +1689,10 @@ private boolean lastTapOk;
         if(gmode==1||gmode==3){
             TextView gmb=new TextView(this);
             gmb.setText(gmode==1
-                ?"⚔ HYPER ROLL — no interest or streak gold and XP is automatic: ignore the interest & leveling advice below, gold is for rolling"
-                :"⚔ TOCKER'S TRIALS — PvE co-op: streak, HP and elimination advice below doesn't apply");
+                ?Loc.t("⚔ HYPER ROLL — no interest or streak gold and XP is automatic: ignore the interest & leveling advice below, gold is for rolling",
+                        "⚔ 하이퍼 롤 — 이자·연승 보너스가 없고 XP가 자동입니다: 아래 이자·레벨링 조언은 무시하고 골드는 리롤에 쓰세요")
+                :Loc.t("⚔ TOCKER'S TRIALS — PvE co-op: streak, HP and elimination advice below doesn't apply",
+                        "⚔ 토커스 트라이얼 — PvE 협동: 아래 연승·체력·탈락 조언은 적용되지 않습니다"));
             gmb.setTextColor(GOLD); gmb.setTextSize(ui.ts(10)); gmb.setPadding(10,8,10,8);
             gmb.setBackground(ui.box(0xFF1A1400,6,GOLD,1));
             LinearLayout.LayoutParams gmbl=new LinearLayout.LayoutParams(-1,-2);
@@ -1700,13 +1704,13 @@ private boolean lastTapOk;
         int sBonus=Pool.streakBonus(streak); int income=Pool.expectedIncome(gold,streak);
 
         // ⛧ the rite comes first: one press reads gold and level off the screen
-        LinearLayout econScry=ritualBtn("⛧ SCRY GOLD & LEVEL","read from the screen — nothing to type",
+        LinearLayout econScry=ritualBtn(Loc.t("⛧ SCRY GOLD & LEVEL","⛧ 골드·레벨 스캔"),Loc.t("read from the screen — nothing to type","화면에서 읽습니다 — 입력 불필요"),
                 BLOOD, BLOODL, true);
         LinearLayout.LayoutParams esl=new LinearLayout.LayoutParams(-1,-2); esl.setMargins(0,4,0,10); econScry.setLayoutParams(esl);
         econScry.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){ triggerScan(); }});
         root.addView(econScry);
 
-        TextView gh=new TextView(this); gh.setText("◇ GOLD");
+        TextView gh=new TextView(this); gh.setText(Loc.t("◇ GOLD","◇ 골드"));
         gh.setTextColor(GOLD); gh.setTextSize(11); gh.setTypeface(null,android.graphics.Typeface.BOLD);
         gh.setLetterSpacing(0.1f); gh.setPadding(2,0,0,8);
         root.addView(gh);
@@ -1749,13 +1753,13 @@ private boolean lastTapOk;
         }});
         goldRow.addView(gMinus); goldRow.addView(econGoldTv); goldRow.addView(gPlus);
         root.addView(goldRow);
-        TextView goldHint=new TextView(this); goldHint.setText("manual correction  ·  tap ±1  ·  hold to repeat");
+        TextView goldHint=new TextView(this); goldHint.setText(Loc.t("manual correction  ·  tap ±1  ·  hold to repeat","수동 보정  ·  탭 ±1  ·  길게 눌러 반복"));
         goldHint.setTextColor(DIM); goldHint.setTextSize(9); goldHint.setPadding(2,2,2,0); root.addView(goldHint);
         int curLv=pool.getLevel();
         int[] lvCosts={0,0,0,0,4,8,20,32,48,80};
         if(curLv>=4 && curLv<=9){
             TextView lvHint=new TextView(this);
-            lvHint.setText("level up costs "+lvCosts[curLv]+"g  (Lv "+curLv+"→"+(curLv+1)+")");
+            lvHint.setText(Loc.t("level up costs "+lvCosts[curLv]+"g  (Lv "+curLv+"→"+(curLv+1)+")", "레벨업 비용 "+lvCosts[curLv]+"g  (Lv "+curLv+"→"+(curLv+1)+")"));
             lvHint.setTextColor(DIM); lvHint.setTextSize(9); lvHint.setPadding(2,1,2,0); root.addView(lvHint);
         }
 
@@ -1785,18 +1789,18 @@ private boolean lastTapOk;
         LinearLayout iRow=new LinearLayout(this); iRow.setOrientation(LinearLayout.VERTICAL);
         iRow.setBackground(ui.box(CARD,6,EDGE,1)); iRow.setPadding(12,10,12,10);
         LinearLayout.LayoutParams irl=new LinearLayout.LayoutParams(-1,-2); irl.setMargins(0,10,0,0); iRow.setLayoutParams(irl);
-        TextView iLbl=new TextView(this); iLbl.setText("INTEREST");
+        TextView iLbl=new TextView(this); iLbl.setText(Loc.t("INTEREST","이자"));
         iLbl.setTextColor(ASH); iLbl.setTextSize(10); iLbl.setLetterSpacing(0.08f); iRow.addView(iLbl);
-        econInterestTv=new TextView(this); econInterestTv.setText("+"+intr+"g per round");
+        econInterestTv=new TextView(this); econInterestTv.setText(Loc.t("+"+intr+"g per round", "+"+intr+"g / 라운드"));
         econInterestTv.setTextColor(BONE); econInterestTv.setTextSize(17); econInterestTv.setTypeface(null, android.graphics.Typeface.BOLD); iRow.addView(econInterestTv);
-        econBracketTv=new TextView(this); econBracketTv.setText(gold>=50?"max interest (50g+)":"+"+toNext+"g to next bracket");
+        econBracketTv=new TextView(this); econBracketTv.setText(gold>=50?Loc.t("max interest (50g+)","최대 이자 (50g+)"):Loc.t("+"+toNext+"g to next bracket", "다음 구간까지 +"+toNext+"g"));
         econBracketTv.setTextColor(gold>=50?GOLD:toNext<=2?GOLD:ASH); econBracketTv.setTextSize(11); iRow.addView(econBracketTv);
         econEfficiencyTv=new TextView(this); econEfficiencyTv.setTextSize(11); econEfficiencyTv.setPadding(0,3,0,0);
         int effOverhead=gold>=50?gold-50:gold%10;
-        if(effOverhead>0){ econEfficiencyTv.setText(gold>=50?effOverhead+"g above cap — spend freely":effOverhead+"g overhead — safe to spend without losing bracket"); econEfficiencyTv.setTextColor(GREEN); econEfficiencyTv.setVisibility(View.VISIBLE); }
+        if(effOverhead>0){ econEfficiencyTv.setText(gold>=50?Loc.t(effOverhead+"g above cap — spend freely", "한도 초과 "+effOverhead+"g — 자유롭게 쓰세요"):Loc.t(effOverhead+"g overhead — safe to spend without losing bracket", "여유 "+effOverhead+"g — 구간 유지하고 써도 됩니다")); econEfficiencyTv.setTextColor(GREEN); econEfficiencyTv.setVisibility(View.VISIBLE); }
         else { econEfficiencyTv.setVisibility(View.GONE); }
         iRow.addView(econEfficiencyTv);
-        TextView intrExplain=new TextView(this); intrExplain.setText("1g interest per 10g saved  ·  max 5g per round");
+        TextView intrExplain=new TextView(this); intrExplain.setText(Loc.t("1g interest per 10g saved  ·  max 5g per round","10g마다 이자 1g  ·  라운드 최대 5g"));
         intrExplain.setTextColor(DIM); intrExplain.setTextSize(10); intrExplain.setPadding(0,4,0,0); iRow.addView(intrExplain);
         // interest ladder dots: 10 / 20 / 30 / 40 / 50
         LinearLayout ladder=new LinearLayout(this); ladder.setPadding(0,8,0,0);
@@ -1816,7 +1820,7 @@ private boolean lastTapOk;
         iRow.addView(ladder); root.addView(iRow);
 
         // streak row
-        ui.addSecHdr(root, "STREAK", GOLD);
+        ui.addSecHdr(root, Loc.t("STREAK","연승/연패"), GOLD);
 
         LinearLayout streakRow=new LinearLayout(this); streakRow.setGravity(Gravity.CENTER_VERTICAL);
         TextView sL=makeAdjBtn("L", BLOOD, BONE);
@@ -1846,51 +1850,51 @@ private boolean lastTapOk;
         econStreakRoiTv=new TextView(this);
         econStreakRoiTv.setTextColor(DIM); econStreakRoiTv.setTextSize(10); econStreakRoiTv.setPadding(2,2,2,0);
         int streakRoi=Pool.totalStreakGold(streak);
-        if(streakRoi>0){ econStreakRoiTv.setText("earned "+streakRoi+"g this streak"); econStreakRoiTv.setVisibility(View.VISIBLE); }
+        if(streakRoi>0){ econStreakRoiTv.setText(Loc.t("earned "+streakRoi+"g this streak", "이번 연속에서 "+streakRoi+"g 획득")); econStreakRoiTv.setVisibility(View.VISIBLE); }
         else { econStreakRoiTv.setVisibility(View.GONE); }
         root.addView(econStreakRoiTv);
-        TextView streakScale=new TextView(this); streakScale.setText("2+ streak = +1g  ·  4+ = +2g  ·  6+ = +3g");
+        TextView streakScale=new TextView(this); streakScale.setText(Loc.t("2+ streak = +1g  ·  4+ = +2g  ·  6+ = +3g","2연속+ = +1g  ·  4+ = +2g  ·  6+ = +3g"));
         streakScale.setTextColor(DIM); streakScale.setTextSize(10); streakScale.setPadding(2,2,2,0); root.addView(streakScale);
-        TextView streakWhy=new TextView(this); streakWhy.setText("streak isn't readable as text — set by hand  ·  tap to flip W↔L");
+        TextView streakWhy=new TextView(this); streakWhy.setText(Loc.t("streak isn't readable as text — set by hand  ·  tap to flip W↔L","연승은 텍스트로 읽지 못합니다 — 직접 설정  ·  탭하면 승↔패 전환"));
         streakWhy.setTextColor(DIM); streakWhy.setTextSize(9); streakWhy.setPadding(2,2,2,0); root.addView(streakWhy);
 
         // expected income card
         LinearLayout incCard=new LinearLayout(this); incCard.setOrientation(LinearLayout.VERTICAL);
         incCard.setBackground(ui.box(CARD,6,BLOODL,2)); incCard.setPadding(14,12,14,12);
         LinearLayout.LayoutParams icl=new LinearLayout.LayoutParams(-1,-2); icl.setMargins(0,14,0,0); incCard.setLayoutParams(icl);
-        TextView icH=new TextView(this); icH.setText("EXPECTED NEXT ROUND");
+        TextView icH=new TextView(this); icH.setText(Loc.t("EXPECTED NEXT ROUND","예상 다음 라운드 수입"));
         icH.setTextColor(ASH); icH.setTextSize(10); icH.setLetterSpacing(0.08f); incCard.addView(icH);
         econIncomeTv=new TextView(this); econIncomeTv.setText(income+"g");
         econIncomeTv.setTextColor(GOLD); econIncomeTv.setTextSize(ui.ts(28)); econIncomeTv.setTypeface(null, android.graphics.Typeface.BOLD); incCard.addView(econIncomeTv);
-        econBreakTv=new TextView(this); econBreakTv.setText("5 base  +  "+intr+"g interest  +  "+sBonus+"g streak"+(streak>0?"  +  1g win":""));
+        econBreakTv=new TextView(this); econBreakTv.setText(Loc.t("5 base  +  "+intr+"g interest  +  "+sBonus+"g streak"+(streak>0?"  +  1g win":""), "기본 5  +  이자 "+intr+"g  +  연속 "+sBonus+"g"+(streak>0?"  +  승리 1g":"")));
         econBreakTv.setTextColor(ASH); econBreakTv.setTextSize(11); incCard.addView(econBreakTv);
         econProjectedTv=new TextView(this);
-        econProjectedTv.setText("~"+(gold+income*2)+"g in 2r  ·  ~"+(gold+income*4)+"g in 4r");
+        econProjectedTv.setText(Loc.t("~"+(gold+income*2)+"g in 2r  ·  ~"+(gold+income*4)+"g in 4r", "2라운드 후 ~"+(gold+income*2)+"g  ·  4라운드 후 ~"+(gold+income*4)+"g"));
         econProjectedTv.setTextColor(DIM); econProjectedTv.setTextSize(10); incCard.addView(econProjectedTv);
         root.addView(incCard);
         econNextRoundBtn=new TextView(this);
-        econNextRoundBtn.setText("→ NEXT ROUND  +"+income+"g");
+        econNextRoundBtn.setText(Loc.t("→ NEXT ROUND  +"+income+"g", "→ 다음 라운드  +"+income+"g"));
         econNextRoundBtn.setTextColor(GOLD); econNextRoundBtn.setTextSize(14); econNextRoundBtn.setGravity(Gravity.CENTER);
         econNextRoundBtn.setBackground(ui.box(CARD,6,GOLD,2)); econNextRoundBtn.setPadding(0,14,0,14);
         LinearLayout.LayoutParams nrl=new LinearLayout.LayoutParams(-1,-2); nrl.setMargins(0,8,0,0); econNextRoundBtn.setLayoutParams(nrl);
         econNextRoundBtn.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){
-            armEconUndo("next round");
+            armEconUndo(Loc.t("next round","다음 라운드"));
             int g=pool.getGold(), s=pool.getStreak();
             pool.setGold(g+Pool.expectedIncome(g,s)); advanceRound(1); buzz(); refreshEcon();
         }});
         root.addView(econNextRoundBtn);
 
         // ✦ ROUND RESULT — one tap handles income + streak + stage + HP (loss only)
-        ui.addSecHdr(root, "ROUND RESULT", ASH);
+        ui.addSecHdr(root, Loc.t("ROUND RESULT","라운드 결과"), ASH);
         LinearLayout resultRow=new LinearLayout(this);
         LinearLayout.LayoutParams rrl=new LinearLayout.LayoutParams(-1,-2); rrl.setMargins(0,4,0,0); resultRow.setLayoutParams(rrl);
-        TextView wonBtn=new TextView(this); wonBtn.setText("✓  WON  +"+income+"g");
+        TextView wonBtn=new TextView(this); wonBtn.setText(Loc.t("✓  WON  +"+income+"g", "✓  승리  +"+income+"g"));
         wonBtn.setTextColor(0xFF0A1A0A); wonBtn.setTextSize(14); wonBtn.setGravity(Gravity.CENTER);
         wonBtn.setTypeface(null,android.graphics.Typeface.BOLD);
         wonBtn.setBackground(ui.box(GREEN,8,0xFF3DCC47,2)); wonBtn.setPadding(0,16,0,16);
         LinearLayout.LayoutParams wl=new LinearLayout.LayoutParams(0,-2,1f); wonBtn.setLayoutParams(wl);
         wonBtn.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){
-            armEconUndo("won");
+            armEconUndo(Loc.t("won","승리"));
             int g=pool.getGold(), s=pool.getStreak();
             pool.setGold(g+Pool.expectedIncome(g,s));
             pool.setStreak(s<0?1:s+1);
@@ -1899,13 +1903,13 @@ private boolean lastTapOk;
         }});
         ui.pressFeedback(wonBtn);
         econWonBtnTv=wonBtn;
-        TextView lostBtn=new TextView(this); lostBtn.setText("✗  LOST");
+        TextView lostBtn=new TextView(this); lostBtn.setText(Loc.t("✗  LOST","✗  패배"));
         lostBtn.setTextColor(BLOODL); lostBtn.setTextSize(14); lostBtn.setGravity(Gravity.CENTER);
         lostBtn.setTypeface(null,android.graphics.Typeface.BOLD);
         lostBtn.setBackground(ui.box(0xFF1A0806,8,BLOODL,2)); lostBtn.setPadding(0,16,0,16);
         LinearLayout.LayoutParams ll=new LinearLayout.LayoutParams(0,-2,1f); ll.setMargins(8,0,0,0); lostBtn.setLayoutParams(ll);
         lostBtn.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){
-            armEconUndo("lost");
+            armEconUndo(Loc.t("lost","패배"));
             int g=pool.getGold(), s=pool.getStreak();
             pool.setGold(g+Pool.expectedIncome(g,s));
             int stg=pool.getStageNum(); int[] sd=SetData.STAGE_BASE_DMG;
@@ -1918,13 +1922,13 @@ private boolean lastTapOk;
         resultRow.addView(wonBtn); resultRow.addView(lostBtn);
         root.addView(resultRow);
         TextView resultHint=new TextView(this);
-        resultHint.setText("gold + streak + stage in one tap  ·  LOST also deducts HP");
+        resultHint.setText(Loc.t("gold + streak + stage in one tap  ·  LOST also deducts HP", "골드·연승·스테이지 한 번에 처리  ·  패배는 체력도 차감"));
         resultHint.setTextColor(DIM); resultHint.setTextSize(9); resultHint.setPadding(2,3,2,0); root.addView(resultHint);
         econRecordTv=new TextView(this);
         int initW=pool.getWins(), initL=pool.getLosses();
         int initTotal=initW+initL;
         if(initTotal>0){
-            econRecordTv.setText(initW+"W  "+initL+"L  this game  ("+(initTotal>0?Math.round(100f*initW/initTotal)+"% winrate":"—")+")");
+            econRecordTv.setText(Loc.t(initW+"W  "+initL+"L  this game  ("+(initTotal>0?Math.round(100f*initW/initTotal)+"% winrate":"—")+")", "이번 게임 "+initW+"승 "+initL+"패  ("+(initTotal>0?Math.round(100f*initW/initTotal)+"% 승률":"—")+")"));
             econRecordTv.setVisibility(View.VISIBLE);
         } else { econRecordTv.setVisibility(View.GONE); }
         econRecordTv.setTextColor(ASH); econRecordTv.setTextSize(11); econRecordTv.setGravity(Gravity.CENTER);
@@ -1946,7 +1950,7 @@ private boolean lastTapOk;
 
         // ◇ STAGE / ROUND — upcoming augments and carousels
         int stgNow=pool.getStageNum(), rndNow=pool.getRoundNum();
-        ui.addSecHdr(root, "STAGE", ASH);
+        ui.addSecHdr(root, Loc.t("STAGE","스테이지"), ASH);
         LinearLayout stgRow=new LinearLayout(this); stgRow.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams strl=new LinearLayout.LayoutParams(-1,-2); strl.setMargins(0,4,0,0); stgRow.setLayoutParams(strl);
         TextView sPrev=makeAdjBtn("◀",CARD,ASH); sPrev.setLayoutParams(new LinearLayout.LayoutParams(80,-2));
@@ -1959,7 +1963,7 @@ private boolean lastTapOk;
         stgRow.addView(sPrev); stgRow.addView(econStageTv); stgRow.addView(sNext);
         root.addView(stgRow);
         econEventTv=new TextView(this);
-        econEventTv.setText(stgNow>0?nextTFTEvent(stgNow,rndNow):"tap ▶ to set stage");
+        econEventTv.setText(stgNow>0?nextTFTEvent(stgNow,rndNow):Loc.t("tap ▶ to set stage","▶를 탭해 스테이지 설정"));
         econEventTv.setTextColor(GOLD); econEventTv.setTextSize(12); econEventTv.setGravity(Gravity.CENTER); econEventTv.setPadding(0,4,0,4);
         root.addView(econEventTv);
         econTimelineTv=new TextView(this);
@@ -1972,7 +1976,7 @@ private boolean lastTapOk;
 
         // ◇ HEALTH — HP remaining this game
         int hpNow=pool.getHp();
-        ui.addSecHdr(root, "HEALTH", hpNow>50?GREEN:hpNow>20?GOLD:BLOODL);
+        ui.addSecHdr(root, Loc.t("HEALTH","체력"), hpNow>50?GREEN:hpNow>20?GOLD:BLOODL);
         econHpTv=new TextView(this); econHpTv.setText(hpNow+" HP");
         econHpTv.setTextColor(hpNow>50?GREEN:hpNow>20?GOLD:BLOODL);
         econHpTv.setTextSize(ui.ts(24)); econHpTv.setTypeface(null,android.graphics.Typeface.BOLD);
@@ -1991,7 +1995,7 @@ private boolean lastTapOk;
             db.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){ pool.setHp(pool.getHp()+delta); buzz(); refreshEcon(); }});
             ui.pressFeedback(db); dmgRow.addView(db);
         }
-        TextView fullBtn=new TextView(this); fullBtn.setText("FULL");
+        TextView fullBtn=new TextView(this); fullBtn.setText(Loc.t("FULL","가득"));
         fullBtn.setTextColor(GREEN); fullBtn.setTextSize(12); fullBtn.setGravity(Gravity.CENTER); fullBtn.setPadding(0,9,0,9);
         fullBtn.setBackground(ui.box(CARD,6,GREEN,1));
         LinearLayout.LayoutParams fbl=new LinearLayout.LayoutParams(0,-2,1f); fbl.setMargins(4,0,0,0); fullBtn.setLayoutParams(fbl);
@@ -2005,7 +2009,7 @@ private boolean lastTapOk;
         int hpDmg=stageDmg[Math.min(stgForHp,stageDmg.length-1)];
         if(hpNow>0 && hpDmg>0){
             int losses=hpNow/hpDmg;
-            String lossText=losses<=2?"~"+losses+" losses left before elim":"~"+losses+" losses left";
+            String lossText=losses<=2?Loc.t("~"+losses+" losses left before elim", "탈락까지 ~"+losses+"패 남음"):Loc.t("~"+losses+" losses left", "~"+losses+"패 남음");
             econRoundsLeftTv.setText(lossText);
             econRoundsLeftTv.setTextColor(losses<=2?BLOODL:losses<=5?GOLD:ASH);
             econRoundsLeftTv.setVisibility(View.VISIBLE);
@@ -2015,23 +2019,23 @@ private boolean lastTapOk;
         econLossBtnTv.setGravity(Gravity.CENTER); econLossBtnTv.setPadding(0,9,0,9); econLossBtnTv.setTextSize(12);
         LinearLayout.LayoutParams lbpl=new LinearLayout.LayoutParams(-1,-2); lbpl.setMargins(0,6,0,0); econLossBtnTv.setLayoutParams(lbpl);
         if(stgForHp>0 && hpDmg>0){
-            econLossBtnTv.setText("LOSS  −"+hpDmg+" HP  (stage "+stgForHp+" base)");
+            econLossBtnTv.setText(Loc.t("LOSS  −"+hpDmg+" HP  (stage "+stgForHp+" base)", "패배  −"+hpDmg+" HP  ("+stgForHp+"스테이지 기준)"));
             econLossBtnTv.setTextColor(BLOODL); econLossBtnTv.setBackground(ui.box(0xFF1A0806,6,BLOODL,2));
             econLossBtnTv.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){
-                armEconUndo("hp loss");
+                armEconUndo(Loc.t("hp loss","체력 감소"));
                 int st=pool.getStageNum(); int[] sd=SetData.STAGE_BASE_DMG;
                 pool.setHp(pool.getHp()-sd[Math.min(st,sd.length-1)]); buzz(); refreshEcon();
             }});
             ui.pressFeedback(econLossBtnTv);
         } else {
-            econLossBtnTv.setText("LOSS  (set stage first)");
+            econLossBtnTv.setText(Loc.t("LOSS  (set stage first)","패배  (먼저 스테이지 설정)"));
             econLossBtnTv.setTextColor(DIM); econLossBtnTv.setBackground(ui.box(CARD,6,EDGE,1));
         }
         root.addView(econLossBtnTv);
 
         // ✦ LEVELING — gold to the next level, from the XP the scry read off the
         // level button (worst case if XP progress is unknown). 4g buys 4 XP.
-        ui.addSecHdr(root, "LEVELING", GOLD);
+        ui.addSecHdr(root, Loc.t("LEVELING","레벨링"), GOLD);
         LinearLayout lvCard=new LinearLayout(this); lvCard.setOrientation(LinearLayout.VERTICAL);
         lvCard.setBackground(ui.box(CARD,6,EDGE,1)); lvCard.setPadding(14,12,14,12);
         LinearLayout.LayoutParams lvl2=new LinearLayout.LayoutParams(-1,-2); lvl2.setMargins(0,4,0,0); lvCard.setLayoutParams(lvl2);
@@ -2040,7 +2044,7 @@ private boolean lastTapOk;
         // trust the scanned "need" only when it matches the current level's table row
         int into = (xpNeed==xpTable && xpCur>=0) ? xpCur : 0;
         if(level>=10 || xpTable<=0){
-            TextView lt=new TextView(this); lt.setText("Level "+level+" — max");
+            TextView lt=new TextView(this); lt.setText(Loc.t("Level "+level+" — max", "레벨 "+level+" — 최대"));
             lt.setTextColor(BONE); lt.setTextSize(14); lt.setTypeface(null,android.graphics.Typeface.BOLD);
             lvCard.addView(lt);
         } else {
@@ -2051,14 +2055,14 @@ private boolean lastTapOk;
             lvCard.addView(lt);
             TextView ld=new TextView(this);
             ld.setText(into>0
-                ? ("xp "+into+"/"+xpTable+" (scryed)")
-                : ("xp 0/"+xpTable+" assumed — scry to read your real xp"));
+                ? Loc.t("xp "+into+"/"+xpTable+" (scryed)", "경험치 "+into+"/"+xpTable+" (스캔됨)")
+                : Loc.t("xp 0/"+xpTable+" assumed — scry to read your real xp", "경험치 0/"+xpTable+" 가정 — 스캔하면 실제 값 표시"));
             ld.setTextColor(ASH); ld.setTextSize(10); lvCard.addView(ld);
             // roll-vs-level nudge using current gold
             TextView lr=new TextView(this);
-            if(gold>=g+10) lr.setText("you can level AND keep "+(gold-g)+"g — leveling is cheap here");
-            else if(gold>=g) lr.setText("leveling now spends down to "+(gold-g)+"g");
-            else lr.setText((g-gold)+"g short of the level-up");
+            if(gold>=g+10) lr.setText(Loc.t("you can level AND keep "+(gold-g)+"g — leveling is cheap here", "레벨업하고 "+(gold-g)+"g도 남길 수 있습니다 — 지금 레벨업이 저렴"));
+            else if(gold>=g) lr.setText(Loc.t("leveling now spends down to "+(gold-g)+"g", "레벨업 시 "+(gold-g)+"g까지 소모"));
+            else lr.setText(Loc.t((g-gold)+"g short of the level-up", "레벨업까지 "+(g-gold)+"g 부족"));
             lr.setTextColor(DIM); lr.setTextSize(10); lr.setPadding(0,4,0,0); lvCard.addView(lr);
         }
         root.addView(lvCard);
@@ -2066,7 +2070,7 @@ private boolean lastTapOk;
         // ✦ STAGE FORECAST — last scryed round, what a loss costs, what's coming
         String stage=pool.getStageRound();
         if(!stage.isEmpty()){
-            ui.addSecHdr(root, "STAGE "+stage, GOLD);
+            ui.addSecHdr(root, Loc.t("STAGE ","스테이지 ")+stage, GOLD);
             LinearLayout stCard=new LinearLayout(this); stCard.setOrientation(LinearLayout.VERTICAL);
             stCard.setBackground(ui.box(CARD,6,EDGE,1)); stCard.setPadding(14,12,14,12);
             LinearLayout.LayoutParams stl=new LinearLayout.LayoutParams(-1,-2); stl.setMargins(0,4,0,0); stCard.setLayoutParams(stl);
@@ -2074,18 +2078,18 @@ private boolean lastTapOk;
             try{ String[] sr=stage.split("-"); stg=Integer.parseInt(sr[0]); rnd=Integer.parseInt(sr[1]); }catch(Exception e){}
             int base=SetData.STAGE_BASE_DMG[Math.min(stg, SetData.STAGE_BASE_DMG.length-1)];
             TextView dmg=new TextView(this);
-            dmg.setText("a loss costs ~"+base+" HP + 1 per surviving enemy unit");
+            dmg.setText(Loc.t("a loss costs ~"+base+" HP + 1 per surviving enemy unit", "패배 시 체력 ~"+base+" + 생존 적 유닛당 1"));
             dmg.setTextColor(BONE); dmg.setTextSize(12); stCard.addView(dmg);
             String coming;
-            if(stg>=2 && stg<=4 && rnd==3)      coming="⛧ Realm of Gods NEXT round ("+stg+"-4) — know your pick";
-            else if(stg>=2 && stg<=4 && rnd<3)  coming="Realm of Gods at "+stg+"-4 · PvE at "+stg+"-7";
-            else if(rnd<7)                       coming="PvE round at "+stg+"-7";
-            else                                 coming="new stage next round — base damage rises";
+            if(stg>=2 && stg<=4 && rnd==3)      coming=Loc.t("⛧ Realm of Gods NEXT round ("+stg+"-4) — know your pick", "⛧ 다음 라운드 신들의 영역 ("+stg+"-4) — 선택을 미리 확인");
+            else if(stg>=2 && stg<=4 && rnd<3)  coming=Loc.t("Realm of Gods at "+stg+"-4 · PvE at "+stg+"-7", "신들의 영역 "+stg+"-4 · PvE "+stg+"-7");
+            else if(rnd<7)                       coming=Loc.t("PvE round at "+stg+"-7", "PvE 라운드 "+stg+"-7");
+            else                                 coming=Loc.t("new stage next round — base damage rises", "다음 라운드 새 스테이지 — 기본 피해 증가");
             TextView nx=new TextView(this); nx.setText(coming);
             nx.setTextColor(rnd==3&&stg<=4?GOLD:ASH); nx.setTextSize(11); nx.setPadding(0,4,0,0); stCard.addView(nx);
             if(rnd==5||rnd==6){
                 TextView slamTv=new TextView(this);
-                slamTv.setText("Slam items — "+(7-rnd)+"r before PvE");
+                slamTv.setText(Loc.t("Slam items — "+(7-rnd)+"r before PvE", "아이템 장착 — PvE까지 "+(7-rnd)+"라운드"));
                 slamTv.setTextColor(GOLD); slamTv.setTextSize(11); slamTv.setTypeface(null,android.graphics.Typeface.BOLD);
                 slamTv.setPadding(0,4,0,0); stCard.addView(slamTv);
             }
@@ -2093,7 +2097,7 @@ private boolean lastTapOk;
         }
 
         // reset econ button (resets only gold+streak, not pool)
-        Button resetEcon=new Button(this); resetEcon.setText("RESET ECON"); resetEcon.setAllCaps(false);
+        Button resetEcon=new Button(this); resetEcon.setText(Loc.t("RESET ECON","경제 초기화")); resetEcon.setAllCaps(false);
         resetEcon.setBackground(ui.box(0xFF1A0C0E,6,BLOOD,2)); resetEcon.setTextColor(ASH); resetEcon.setTextSize(12);
         resetEcon.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){
             pool.setGold(0); pool.setStreak(0); refreshEcon();
@@ -2117,7 +2121,7 @@ private boolean lastTapOk;
     private void refreshEconUndo(){
         if(econUndoChip==null) return;
         if(econUndoAction!=null){
-            econUndoChip.setText("↶  undo "+econUndoLabel);
+            econUndoChip.setText(Loc.t("↶  undo ", "↶  실행 취소 ")+econUndoLabel);
             econUndoChip.setVisibility(View.VISIBLE);
         } else econUndoChip.setVisibility(View.GONE);
     }
@@ -2130,12 +2134,12 @@ private boolean lastTapOk;
         int intr=Pool.interest(gold); int toNext=Pool.toNextBracket(gold);
         int sBonus=Pool.streakBonus(streak); int income=Pool.expectedIncome(gold,streak);
         econGoldTv.setText(gold+"g");
-        econInterestTv.setText("+"+intr+"g per round");
-        econBracketTv.setText(gold>=50?"max interest (50g+)":"+"+toNext+"g to next bracket");
+        econInterestTv.setText(Loc.t("+"+intr+"g per round", "+"+intr+"g / 라운드"));
+        econBracketTv.setText(gold>=50?Loc.t("max interest (50g+)","최대 이자 (50g+)"):Loc.t("+"+toNext+"g to next bracket", "다음 구간까지 +"+toNext+"g"));
         econBracketTv.setTextColor(gold>=50?GOLD:toNext<=2?GOLD:ASH);
         if(econEfficiencyTv!=null){
             int eff=gold>=50?gold-50:gold%10;
-            if(eff>0){ econEfficiencyTv.setText(gold>=50?eff+"g above cap — spend freely":eff+"g overhead — safe to spend without losing bracket"); econEfficiencyTv.setTextColor(GREEN); econEfficiencyTv.setVisibility(View.VISIBLE); }
+            if(eff>0){ econEfficiencyTv.setText(gold>=50?Loc.t(eff+"g above cap — spend freely", "한도 초과 "+eff+"g — 자유롭게 쓰세요"):Loc.t(eff+"g overhead — safe to spend without losing bracket", "여유 "+eff+"g — 구간 유지하고 써도 됩니다")); econEfficiencyTv.setTextColor(GREEN); econEfficiencyTv.setVisibility(View.VISIBLE); }
             else { econEfficiencyTv.setVisibility(View.GONE); }
         }
         int[] brackets={10,20,30,40,50};
@@ -2151,19 +2155,19 @@ private boolean lastTapOk;
         econBonusTv.setTextColor(sBonus>0?ASH:DIM); econBonusTv.setVisibility(View.VISIBLE);
         if(econRecordTv!=null){
             int rW=pool.getWins(), rL=pool.getLosses(), rT=rW+rL;
-            if(rT>0){ econRecordTv.setText(rW+"W  "+rL+"L  this game  ("+Math.round(100f*rW/rT)+"% winrate)"); econRecordTv.setVisibility(View.VISIBLE); }
+            if(rT>0){ econRecordTv.setText(Loc.t(rW+"W  "+rL+"L  this game  ("+Math.round(100f*rW/rT)+"% winrate)", "이번 게임 "+rW+"승 "+rL+"패  ("+Math.round(100f*rW/rT)+"% 승률)")); econRecordTv.setVisibility(View.VISIBLE); }
             else { econRecordTv.setVisibility(View.GONE); }
         }
         if(econStreakRoiTv!=null){
             int roi=Pool.totalStreakGold(streak);
-            if(roi>0){ econStreakRoiTv.setText("earned "+roi+"g this streak"); econStreakRoiTv.setVisibility(View.VISIBLE); }
+            if(roi>0){ econStreakRoiTv.setText(Loc.t("earned "+roi+"g this streak", "이번 연속에서 "+roi+"g 획득")); econStreakRoiTv.setVisibility(View.VISIBLE); }
             else { econStreakRoiTv.setVisibility(View.GONE); }
         }
         econIncomeTv.setText(income+"g");
-        econBreakTv.setText("5 base  +  "+intr+"g interest  +  "+sBonus+"g streak");
-        if(econProjectedTv!=null) econProjectedTv.setText("~"+(gold+income*2)+"g in 2r  ·  ~"+(gold+income*4)+"g in 4r");
-        if(econWonBtnTv!=null) econWonBtnTv.setText("✓  WON  +"+income+"g");
-        if(econNextRoundBtn!=null) econNextRoundBtn.setText("→ NEXT ROUND  +"+income+"g");
+        econBreakTv.setText(Loc.t("5 base  +  "+intr+"g interest  +  "+sBonus+"g streak", "기본 5  +  이자 "+intr+"g  +  연속 "+sBonus+"g"));
+        if(econProjectedTv!=null) econProjectedTv.setText(Loc.t("~"+(gold+income*2)+"g in 2r  ·  ~"+(gold+income*4)+"g in 4r", "2라운드 후 ~"+(gold+income*2)+"g  ·  4라운드 후 ~"+(gold+income*4)+"g"));
+        if(econWonBtnTv!=null) econWonBtnTv.setText(Loc.t("✓  WON  +"+income+"g", "✓  승리  +"+income+"g"));
+        if(econNextRoundBtn!=null) econNextRoundBtn.setText(Loc.t("→ NEXT ROUND  +"+income+"g", "→ 다음 라운드  +"+income+"g"));
         if(econRollBudgetTv!=null) econRollBudgetTv.setText(rollBudgetHint(gold));
         if(econHpTv!=null){
             int hp=pool.getHp();
@@ -2175,7 +2179,7 @@ private boolean lastTapOk;
                 int dmgPer=sdmg[Math.min(stgForDmg,sdmg.length-1)];
                 if(hp>0 && dmgPer>0){
                     int losses=hp/dmgPer;
-                    String lt=losses<=2?"~"+losses+" losses before elim":"~"+losses+" losses left";
+                    String lt=losses<=2?Loc.t("~"+losses+" losses before elim", "탈락까지 ~"+losses+"패 남음"):Loc.t("~"+losses+" losses left", "~"+losses+"패 남음");
                     econRoundsLeftTv.setText(lt);
                     econRoundsLeftTv.setTextColor(losses<=2?BLOODL:losses<=5?GOLD:ASH);
                     econRoundsLeftTv.setVisibility(View.VISIBLE);
@@ -2185,10 +2189,10 @@ private boolean lastTapOk;
                 int stgL=pool.getStageNum(); int[] sdL=SetData.STAGE_BASE_DMG;
                 int dmgL=stgL>0?sdL[Math.min(stgL,sdL.length-1)]:0;
                 if(stgL>0 && dmgL>0){
-                    econLossBtnTv.setText("LOSS  −"+dmgL+" HP  (stage "+stgL+" base)");
+                    econLossBtnTv.setText(Loc.t("LOSS  −"+dmgL+" HP  (stage "+stgL+" base)", "패배  −"+dmgL+" HP  ("+stgL+"스테이지 기준)"));
                     econLossBtnTv.setTextColor(BLOODL); econLossBtnTv.setBackground(ui.box(0xFF1A0806,6,BLOODL,2));
                 } else {
-                    econLossBtnTv.setText("LOSS  (set stage first)");
+                    econLossBtnTv.setText(Loc.t("LOSS  (set stage first)","패배  (먼저 스테이지 설정)"));
                     econLossBtnTv.setTextColor(DIM); econLossBtnTv.setBackground(ui.box(CARD,6,EDGE,1));
                 }
             }
@@ -2197,10 +2201,10 @@ private boolean lastTapOk;
             int stg=pool.getStageNum(), rnd=pool.getRoundNum();
             econStageTv.setText(stg>0?stg+"-"+rnd:"?");
             if(econEventTv!=null){
-                String evtTxt=stg>0?nextTFTEvent(stg,rnd):"tap ▶ to set stage";
+                String evtTxt=stg>0?nextTFTEvent(stg,rnd):Loc.t("tap ▶ to set stage","▶를 탭해 스테이지 설정");
                 if(evtTxt.contains("Carousel")){
                     int hp=pool.getHp();
-                    evtTxt+=(hp<50?"  ·  take a unit to stabilize":hp>=70?"  ·  take a component":"");
+                    evtTxt+=(hp<50?Loc.t("  ·  take a unit to stabilize","  ·  안정용 유닛 선택"):hp>=70?Loc.t("  ·  take a component","  ·  조합 재료 선택"):"");
                 }
                 econEventTv.setText(evtTxt);
             }
@@ -2215,19 +2219,19 @@ private boolean lastTapOk;
     private static String streakHint(int streak, int sBonus){
         int abs=Math.abs(streak); boolean win=streak>0;
         if(sBonus>0){
-            String dir=win?"win":"loss";
-            if(abs>=6) return "+3g "+dir+" streak  —  MAX bonus, protect it";
-            if(abs>=4) return "+2g "+dir+" streak  —  strong, maintain";
-            return "+1g "+dir+" streak bonus  —  maintain";
+            String dir=win?Loc.t("win","승"):Loc.t("loss","패");
+            if(abs>=6) return Loc.t("+3g "+dir+" streak  —  MAX bonus, protect it", "+3g "+dir+" 연속  —  최대 보너스, 유지하세요");
+            if(abs>=4) return Loc.t("+2g "+dir+" streak  —  strong, maintain", "+2g "+dir+" 연속  —  강함, 유지하세요");
+            return Loc.t("+1g "+dir+" streak bonus  —  maintain", "+1g "+dir+" 연속 보너스  —  유지하세요");
         }
-        if(abs==0) return "no streak  —  2W or 2L activates +1g/round bonus";
-        return (win?"one more win":"one more loss")+"  →  +1g streak bonus";
+        if(abs==0) return Loc.t("no streak  —  2W or 2L activates +1g/round bonus", "연속 없음  —  2승 또는 2패면 +1g/라운드 보너스");
+        return Loc.t((win?"one more win":"one more loss")+"  →  +1g streak bonus", (win?"한 번 더 승리":"한 번 더 패배")+"  →  +1g 연속 보너스");
     }
 
     private static String rollBudgetHint(int gold){
-        if(gold>=50) return "max interest locked  ·  safe to level or roll freely";
-        if(gold>=30) return "roll budget: "+(gold-30)+"g  (save at 30g)";
-        return "below 30g  ·  build back before rolling";
+        if(gold>=50) return Loc.t("max interest locked  ·  safe to level or roll freely", "최대 이자 확보  ·  레벨업·리롤 자유롭게 가능");
+        if(gold>=30) return Loc.t("roll budget: "+(gold-30)+"g  (save at 30g)", "리롤 예산: "+(gold-30)+"g  (30g는 남기기)");
+        return Loc.t("below 30g  ·  build back before rolling", "30g 미만  ·  리롤 전에 골드를 모으세요");
     }
 
     private void advanceRound(int delta){
@@ -2246,17 +2250,17 @@ private boolean lastTapOk;
         for(int i=0;i<augs.length;i++){
             int as=augs[i][0], ar=augs[i][1];
             if(stage<as||(stage==as&&round<=ar)){
-                if(stage==as&&round==ar) return "★ AUGMENT OFFER NOW ("+(i+1)+"/3)";
+                if(stage==as&&round==ar) return Loc.t("★ AUGMENT OFFER NOW ("+(i+1)+"/3)", "★ 지금 증강 선택 ("+(i+1)+"/3)");
                 int diff=(as-stage)*7+(ar-round);
-                return "★ "+(i+1)+". augment in ~"+diff+" rounds  ("+as+"-"+ar+")";
+                return Loc.t("★ "+(i+1)+". augment in ~"+diff+" rounds  ("+as+"-"+ar+")", "★ "+(i+1)+"번째 증강까지 ~"+diff+"라운드  ("+as+"-"+ar+")");
             }
         }
         int[] maxR={0,4,7,7,7,5,3};
         if(stage>0&&stage<maxR.length){
             int max=maxR[stage];
-            if(round>=max) return "◉ Carousel next";
+            if(round>=max) return Loc.t("◉ Carousel next", "◉ 다음은 캐러셀");
         }
-        return "all augments past · late game";
+        return Loc.t("all augments past · late game", "모든 증강 지남 · 후반전");
     }
 
     // forward timeline of upcoming events from (stage,round) exclusive — up to 5 entries
@@ -2290,7 +2294,7 @@ private boolean lastTapOk;
         if(SetData.GODS.length>0) buildGodTracker(root); // Realm of Gods only exists in sets that have gods
         // sub-tab row
         LinearLayout gtRow=new LinearLayout(this); gtRow.setPadding(0,0,0,10);
-        String[] gtNames={"COACH","POSITION","OPENER","AUGMENTS","ITEMS"};
+        String[] gtNames=Loc.ko()?new String[]{"코치","배치","초반","증강","아이템"}:new String[]{"COACH","POSITION","OPENER","AUGMENTS","ITEMS"};
         for(int i=0;i<gtNames.length;i++){
             final int gi=i; boolean on=guideTab==gi;
             TextView gt=new TextView(this); gt.setText(gtNames[i]); gt.setGravity(Gravity.CENTER);
@@ -2312,7 +2316,7 @@ private boolean lastTapOk;
     // OPENER sub-tab: evergreen early-game tempo/econ arc + item-slam priority.
     // Static reference (OpenerData) — no scan needed, holds across patches.
     private void buildOpener(LinearLayout root){
-        ui.addSecHdr(root, "EARLY GAME", GOLD);
+        ui.addSecHdr(root, Loc.t("EARLY GAME", "초반 운영"), GOLD);
         int curStg=pool.getStageNum();
         int curPhaseIdx=curStg>=1?Math.min(curStg-1,OpenerData.PHASES.length-1):-1;
         for(int pi=0;pi<OpenerData.PHASES.length;pi++){
@@ -2321,21 +2325,21 @@ private boolean lastTapOk;
             LinearLayout card=new LinearLayout(this); card.setOrientation(LinearLayout.VERTICAL);
             card.setBackground(ui.box(here?0xFF1A1400:CARD,8,here?GOLD:EDGE,here?2:1)); card.setPadding(14,10,14,10);
             LinearLayout.LayoutParams clp=new LinearLayout.LayoutParams(-1,-2); clp.setMargins(0,0,0,6); card.setLayoutParams(clp);
-            TextView h=new TextView(this); h.setText(ph[0]+(here?"   ◀ now":""));
+            TextView h=new TextView(this); h.setText(ph[0]+(here?Loc.t("   ◀ now","   ◀ 현재"):""));
             h.setTextColor(GOLD); h.setTextSize(12); h.setTypeface(null,android.graphics.Typeface.BOLD); card.addView(h);
             TextView b=new TextView(this); b.setText(ph[1]);
             b.setTextColor(BONE); b.setTextSize(11); b.setLineSpacing(4,1f); b.setPadding(0,3,0,0); card.addView(b);
             root.addView(card);
         }
 
-        ui.addSecHdr(root, "ITEM SLAM PRIORITY", GOLD);
+        ui.addSecHdr(root, Loc.t("ITEM SLAM PRIORITY", "아이템 장착 우선순위"), GOLD);
         // pinned-carry slam hint: surface the carry's actual item plan from the build data
         String slamPin=pool.getPinned();
         if(!slamPin.isEmpty()){
             ChampItemData.Build sb=ChampItemData.get(slamPin);
             if(sb!=null && sb.items!=null && sb.items.length>0){
                 TextView slamHint=new TextView(this);
-                slamHint.setText("★ "+slamPin+" wants:  "+android.text.TextUtils.join("  ·  ", sb.items));
+                slamHint.setText(Loc.t("★ ","★ ")+slamPin+Loc.t(" wants:  ", " 추천템:  ")+android.text.TextUtils.join("  ·  ", sb.items));
                 slamHint.setTextColor(VOID); slamHint.setTextSize(11); slamHint.setTypeface(null,android.graphics.Typeface.BOLD);
                 slamHint.setGravity(Gravity.CENTER); slamHint.setBackground(ui.box(GOLD,6,0xFFE8C030,2)); slamHint.setPadding(10,9,10,9);
                 LinearLayout.LayoutParams shl=new LinearLayout.LayoutParams(-1,-2); shl.setMargins(0,0,0,8); slamHint.setLayoutParams(shl);
@@ -2355,7 +2359,7 @@ private boolean lastTapOk;
             root.addView(row);
         }
 
-        ui.addSecHdr(root, "PRINCIPLES", GOLD);
+        ui.addSecHdr(root, Loc.t("PRINCIPLES", "원칙"), GOLD);
         for(String pr:OpenerData.PRINCIPLES){
             TextView tv=new TextView(this); tv.setText("•  "+pr);
             tv.setTextColor(BONE); tv.setTextSize(12); tv.setPadding(2,3,2,3); root.addView(tv);
@@ -2378,9 +2382,9 @@ private boolean lastTapOk;
         CompAdvisor.Rec rec=CompAdvisor.recommend(board);
 
         if(!rec.hasBoard){
-            ui.addSecHdr(root, "COACH", GOLD);
+            ui.addSecHdr(root, Loc.t("COACH", "코치"), GOLD);
             TextView t=new TextView(this);
-            t.setText("Scan your board first — hold the sigil to Auto Scan (or use Board Scan in the POOL tab). Then come back here for a recommended line and your next move.");
+            t.setText(Loc.t("Scan your board first — hold the sigil to Auto Scan (or use Board Scan in the POOL tab). Then come back here for a recommended line and your next move.", "먼저 보드를 스캔하세요 — 문양을 길게 눌러 자동 스캔(또는 풀 탭의 보드 스캔)을 실행하세요. 그 뒤 여기서 추천 덱과 다음 행동을 확인할 수 있습니다."));
             t.setTextColor(ASH); t.setTextSize(12); t.setPadding(2,2,2,8); root.addView(t);
             return;
         }
@@ -2391,8 +2395,8 @@ private boolean lastTapOk;
             TextView hpWarn=new TextView(this);
             boolean crit=coachHp<=20;
             hpWarn.setText(crit
-                ? "⚠ CRITICAL — "+coachHp+" HP.  2-star a unit, add frontline, or slam a full item NOW.  Win this round or you may die."
-                : "⚠ Low HP ("+coachHp+").  Prioritize stabilizing before leveling or rolling for upgrades.  Find a 2-star first.");
+                ? Loc.t("⚠ CRITICAL — "+coachHp+" HP.  2-star a unit, add frontline, or slam a full item NOW.  Win this round or you may die.", "⚠ 위험 — 체력 "+coachHp+".  지금 유닛 2성·전열 보강·완성 아이템 장착이 필요합니다.  이번 라운드를 이기지 못하면 탈락할 수 있습니다.")
+                : Loc.t("⚠ Low HP ("+coachHp+").  Prioritize stabilizing before leveling or rolling for upgrades.  Find a 2-star first.", "⚠ 체력 낮음 ("+coachHp+").  레벨업·리롤보다 안정화가 먼저입니다.  먼저 2성을 만드세요."));
             hpWarn.setTextColor(crit?0xFF0A0800:VOID);
             hpWarn.setTextSize(12); hpWarn.setTypeface(null,android.graphics.Typeface.BOLD);
             hpWarn.setGravity(Gravity.CENTER); hpWarn.setBackground(ui.box(crit?BLOODL:GOLD,8,crit?BLOODL:0xFFE8C030,2));
@@ -2402,7 +2406,7 @@ private boolean lastTapOk;
         }
 
         // ---- recommended line ----
-        ui.addSecHdr(root, "RECOMMENDED LINE", GOLD);
+        ui.addSecHdr(root, Loc.t("RECOMMENDED LINE", "추천 덱"), GOLD);
         if(!rec.comp.isEmpty()){
             LinearLayout card=new LinearLayout(this); card.setOrientation(LinearLayout.VERTICAL);
             card.setBackground(ui.box(CARD,8,GOLD,2)); card.setPadding(14,12,14,12);
@@ -2421,12 +2425,12 @@ private boolean lastTapOk;
             }
             card.addView(top);
 
-            TextView carry=new TextView(this); carry.setText("Carry: "+rec.carry);
+            TextView carry=new TextView(this); carry.setText(Loc.t("Carry: ", "메인 캐리: ")+rec.carry);
             carry.setTextColor(GOLD); carry.setTextSize(13); carry.setPadding(0,6,0,0); card.addView(carry);
             int carryContest=pool.oppCount(rec.carry);
             if(carryContest>=2){
                 TextView contWarn=new TextView(this);
-                contWarn.setText("⚠ "+carryContest+" opponents on "+rec.carry+" — 3-star fast or consider pivoting.");
+                contWarn.setText(Loc.t("⚠ "+carryContest+" opponents on "+rec.carry+" — 3-star fast or consider pivoting.", "⚠ "+rec.carry+" 경합 "+carryContest+"명 — 빠르게 3성을 노리거나 전환을 고려하세요."));
                 contWarn.setTextColor(BLOODL); contWarn.setTextSize(11); contWarn.setPadding(0,4,0,0); card.addView(contWarn);
             }
 
@@ -2434,12 +2438,12 @@ private boolean lastTapOk;
             if(carryCost==2||carryCost==3){
                 int rollLv=carryCost==2?6:7;
                 TextView rlv=new TextView(this);
-                rlv.setText("Roll at Lv "+rollLv+" ("+carryCost+"-cost slow roll)");
+                rlv.setText(Loc.t("Roll at Lv "+rollLv+" ("+carryCost+"-cost slow roll)", "Lv "+rollLv+"에서 리롤 ("+carryCost+"코스트 슬로우 롤)"));
                 rlv.setTextColor(ASH); rlv.setTextSize(11); rlv.setPadding(0,3,0,0); card.addView(rlv);
             }
 
             TextView items=new TextView(this);
-            items.setText("Items: "+android.text.TextUtils.join("  ·  ", rec.items));
+            items.setText(Loc.t("Items: ", "아이템: ")+android.text.TextUtils.join("  ·  ", rec.items));
             items.setTextColor(BONE); items.setTextSize(12); items.setPadding(0,3,0,0); card.addView(items);
 
             if(!rec.note.isEmpty()){
@@ -2450,7 +2454,7 @@ private boolean lastTapOk;
 
             if(!rec.alsoCarries.isEmpty()){
                 TextView also=new TextView(this);
-                also.setText("Other carries on your board: "+android.text.TextUtils.join(", ", rec.alsoCarries));
+                also.setText(Loc.t("Other carries on your board: ", "보드의 다른 캐리: ")+android.text.TextUtils.join(", ", rec.alsoCarries));
                 also.setTextColor(DIM); also.setTextSize(11); also.setPadding(2,0,2,8); root.addView(also);
             }
             // LOOK FOR: meta carries for this comp not yet on your board
@@ -2464,7 +2468,7 @@ private boolean lastTapOk;
                 }
             }
             if(!lookFor.isEmpty()){
-                TextView lfHdr=new TextView(this); lfHdr.setText("look for:");
+                TextView lfHdr=new TextView(this); lfHdr.setText(Loc.t("look for:", "찾을 유닛:"));
                 lfHdr.setTextColor(ASH); lfHdr.setTextSize(10); lfHdr.setTypeface(null,android.graphics.Typeface.BOLD);
                 lfHdr.setPadding(2,0,0,4); root.addView(lfHdr);
                 LinearLayout lfRow=new LinearLayout(this); lfRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -2481,7 +2485,7 @@ private boolean lastTapOk;
             }
         } else {
             TextView t=new TextView(this);
-            t.setText("No marked meta carry on your board yet. Itemize your strongest, least-contested unit and look for a carry to commit to.");
+            t.setText(Loc.t("No marked meta carry on your board yet. Itemize your strongest, least-contested unit and look for a carry to commit to.", "보드에 아직 표시된 메타 캐리가 없습니다. 가장 강하고 경합이 적은 유닛에 아이템을 주고, 확정할 캐리를 찾아보세요."));
             t.setTextColor(ASH); t.setTextSize(12); t.setPadding(2,2,2,8); root.addView(t);
         }
 
@@ -2495,7 +2499,7 @@ private boolean lastTapOk;
             if(bb!=null) boardBuilds.put(bn, bb);
         }
         if(!boardBuilds.isEmpty()){
-            ui.addSecHdr(root, "BOARD ITEMS", GOLD);
+            ui.addSecHdr(root, Loc.t("BOARD ITEMS", "보드 아이템"), GOLD);
             for(java.util.Map.Entry<String,ChampItemData.Build> be : boardBuilds.entrySet()){
                 String bn=be.getKey(); ChampItemData.Build bb=be.getValue();
                 int bco=Pool.costOf(bn);
@@ -2512,7 +2516,7 @@ private boolean lastTapOk;
         }
 
         // ---- your units (ranked + contested) ----
-        ui.addSecHdr(root, "YOUR UNITS", GOLD);
+        ui.addSecHdr(root, Loc.t("YOUR UNITS", "내 유닛"), GOLD);
         int perRow=0; LinearLayout row=null;
         for(String name:uniqueBoard){
             if(perRow%3==0){ row=new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL); root.addView(row); }
@@ -2530,11 +2534,11 @@ private boolean lastTapOk;
         while(perRow%3!=0){ TextView sp=new TextView(this); LinearLayout.LayoutParams spl=new LinearLayout.LayoutParams(0,-2,1f); spl.setMargins(2,2,2,2); sp.setLayoutParams(spl); row.addView(sp); perRow++; }
 
         TextView legend=new TextView(this);
-        legend.setText("◉ = players contesting this unit (from your scans)");
+        legend.setText(Loc.t("◉ = players contesting this unit (from your scans)", "◉ = 이 유닛을 경합하는 플레이어 수 (스캔 기준)"));
         legend.setTextColor(DIM); legend.setTextSize(10); legend.setPadding(2,4,2,8); root.addView(legend);
 
         // ---- next move (econ/tempo) ----
-        ui.addSecHdr(root, "NEXT MOVE", GOLD);
+        ui.addSecHdr(root, Loc.t("NEXT MOVE", "다음 행동"), GOLD);
         TextView econ=new TextView(this);
         econ.setText(CompAdvisor.econCall(pool.getLevel(), pool.getGold(), pool.getStageRound()));
         econ.setTextColor(BONE); econ.setTextSize(12); econ.setPadding(2,2,2,6); root.addView(econ);
@@ -2562,11 +2566,11 @@ private boolean lastTapOk;
                 if(rem>0 && tier>0 && rollGold>=2 && lvl>=1 && lvl<=10){
                     double pHit=RollMath.hitChances(lvl, co, Math.min(rem,tier), tier, rollGold, 1)[0];
                     int pct=(int)Math.round(pHit*100);
-                    String verdict = pHit>=0.7 ? "ROLL — strong odds to hit."
-                                   : pHit>=0.4 ? "Roll only if you need the board now; otherwise bank."
-                                   :             "HOLD — bank or level up, the odds are thin.";
+                    String verdict = pHit>=0.7 ? Loc.t("ROLL — strong odds to hit.", "리롤 — 확률이 높습니다.")
+                                   : pHit>=0.4 ? Loc.t("Roll only if you need the board now; otherwise bank.", "지금 보드가 꼭 필요할 때만 리롤, 아니면 골드 모으기.")
+                                   :             Loc.t("HOLD — bank or level up, the odds are thin.", "홀드 — 골드를 모으거나 레벨업하세요. 확률이 낮습니다.");
                     TextView roll=new TextView(this);
-                    roll.setText("Roll check: "+pct+"% to hit "+rec.carry+" with "+rollGold+"g at lv"+lvl+".  "+verdict);
+                    roll.setText(Loc.t("Roll check: "+pct+"% to hit "+rec.carry+" with "+rollGold+"g at lv"+lvl+".  "+verdict, "리롤 확인: Lv"+lvl+", "+rollGold+"g로 "+rec.carry+" 약 "+pct+"% 확률.  ")+verdict);
                     roll.setTextColor(pHit>=0.7?GREEN:pHit>=0.4?GOLD:ASH); roll.setTextSize(12);
                     roll.setPadding(2,0,2,6); root.addView(roll);
                 }
@@ -2575,8 +2579,8 @@ private boolean lastTapOk;
 
         TextView ctx=new TextView(this);
         String stage=pool.getStageRound();
-        ctx.setText("lv "+pool.getLevel()+"  ·  "+pool.getGold()+"g"+(stage.isEmpty()?"":("  ·  "+stage))
-                +"  ·  builds: patch "+ChampItemData.PATCH);
+        ctx.setText(Loc.t("lv ", "Lv ")+pool.getLevel()+"  ·  "+pool.getGold()+"g"+(stage.isEmpty()?"":("  ·  "+stage))
+                +Loc.t("  ·  builds: patch ", "  ·  빌드: 패치 ")+ChampItemData.PATCH);
         ctx.setTextColor(DIM); ctx.setTextSize(10); ctx.setPadding(2,0,2,4); root.addView(ctx);
     }
 
@@ -2587,42 +2591,42 @@ private boolean lastTapOk;
         PositionAdvisor.Plan p=PositionAdvisor.plan(board, pool.getStageRound());
 
         if(!p.hasBoard){
-            ui.addSecHdr(root, "POSITION", GOLD);
+            ui.addSecHdr(root, Loc.t("POSITION", "배치"), GOLD);
             TextView t=new TextView(this);
-            t.setText("Scan your board first — hold the sigil to Auto Scan (or use Board Scan in the POOL tab). Then come back here for a front/back placement map and the positioning checklist.");
+            t.setText(Loc.t("Scan your board first — hold the sigil to Auto Scan (or use Board Scan in the POOL tab). Then come back here for a front/back placement map and the positioning checklist.", "먼저 보드를 스캔하세요 — 문양을 길게 눌러 자동 스캔(또는 풀 탭의 보드 스캔)을 실행하세요. 그 뒤 여기서 전열/후열 배치도와 배치 체크리스트를 볼 수 있습니다."));
             t.setTextColor(ASH); t.setTextSize(12); t.setPadding(2,2,2,8); root.addView(t);
             return;
         }
 
         // ---- carry corner callout ----
         if(!p.carry.isEmpty()){
-            ui.addSecHdr(root, "PROTECT YOUR CARRY", GOLD);
+            ui.addSecHdr(root, Loc.t("PROTECT YOUR CARRY", "캐리 보호"), GOLD);
             LinearLayout card=new LinearLayout(this); card.setOrientation(LinearLayout.VERTICAL);
             card.setBackground(ui.box(CARD,8,GOLD,2)); card.setPadding(14,12,14,12);
             LinearLayout.LayoutParams clp=new LinearLayout.LayoutParams(-1,-2); clp.setMargins(0,0,0,8); card.setLayoutParams(clp);
             TextView cn=new TextView(this); cn.setText(p.carry+"  →  "+p.carryCorner);
             cn.setTextColor(BONE); cn.setTextSize(15); cn.setTypeface(null,android.graphics.Typeface.BOLD); card.addView(cn);
-            TextView sub=new TextView(this); sub.setText("Back row, hugging the wall. Switch corners next round so it can't be pre-aimed.");
+            TextView sub=new TextView(this); sub.setText(Loc.t("Back row, hugging the wall. Switch corners next round so it can't be pre-aimed.", "후열 벽 쪽 구석에 두세요. 다음 라운드에는 반대 구석으로 옮겨 저격을 피하세요."));
             sub.setTextColor(ASH); sub.setTextSize(11); sub.setPadding(0,5,0,0); card.addView(sub);
             root.addView(card);
         }
 
         // ---- front / back / flank lists ----
-        ui.addSecHdr(root, "PLACEMENT MAP", GOLD);
-        addPlaceRow(root, "BACK",  p.backline,  GOLD,  "hypercarries + casters, far from melee");
-        addPlaceRow(root, "FRONT", p.frontline, BLOODL,"tanks + bruisers, soak the damage");
+        ui.addSecHdr(root, Loc.t("PLACEMENT MAP", "배치도"), GOLD);
+        addPlaceRow(root, Loc.t("BACK", "후열"),  p.backline,  GOLD,  Loc.t("hypercarries + casters, far from melee", "하이퍼캐리 + 캐스터, 근접과 최대한 떨어뜨리기"));
+        addPlaceRow(root, Loc.t("FRONT", "전열"), p.frontline, BLOODL,Loc.t("tanks + bruisers, soak the damage", "탱커 + 브루저, 피해 흡수"));
         if(!p.flankers.isEmpty())
-            addPlaceRow(root, "FLANK", p.flankers, GREEN, "divers — side/front corner toward their backline");
+            addPlaceRow(root, Loc.t("FLANK", "측면"), p.flankers, GREEN, Loc.t("divers — side/front corner toward their backline", "돌격형 — 상대 후열을 노리는 측면/앞 구석"));
 
         // ---- fundamentals checklist ----
-        ui.addSecHdr(root, "FUNDAMENTALS", GOLD);
+        ui.addSecHdr(root, Loc.t("FUNDAMENTALS", "배치 기본 원칙"), GOLD);
         for(String tip:p.tips){
             TextView tv=new TextView(this); tv.setText("•  "+tip);
             tv.setTextColor(BONE); tv.setTextSize(12); tv.setPadding(2,3,2,3); root.addView(tv);
         }
 
         TextView foot=new TextView(this);
-        foot.setText("Positioning is meta-stable — these rules hold across patches.");
+        foot.setText(Loc.t("Positioning is meta-stable — these rules hold across patches.", "배치 원칙은 메타와 무관하게 패치가 바뀌어도 유지됩니다."));
         foot.setTextColor(DIM); foot.setTextSize(10); foot.setPadding(2,8,2,4); root.addView(foot);
     }
 
@@ -2648,13 +2652,13 @@ private boolean lastTapOk;
     // Realm (replaces carousels at 2-4 / 3-4 / 4-4); favoring one with 2+ offering
     // picks earns their Boon armory at 4-7. Track your two gods and your picks.
     private void buildGodTracker(LinearLayout root){
-        ui.addSecHdr(root, "⛧ REALM OF GODS", GOLD);
+        ui.addSecHdr(root, Loc.t("⛧ REALM OF GODS", "⛧ 신들의 영역"), GOLD);
         for(int slot=1;slot<=2;slot++){
             final int fs=slot;
             String god=pool.getGod(slot);
             if(godPickSlot==slot){
                 // picker open for this slot: 9 god chips in 3 rows
-                TextView pk=new TextView(this); pk.setText("choose god "+(slot==1?"I":"II")+":");
+                TextView pk=new TextView(this); pk.setText(Loc.t("choose god "+(slot==1?"I":"II")+":", "신 선택 "+(slot==1?"I":"II")+":"));
                 pk.setTextColor(ASH); pk.setTextSize(10); pk.setPadding(2,2,2,2); root.addView(pk);
                 LinearLayout grow=null;
                 for(int g=0;g<SetData.GODS.length;g++){
@@ -2676,7 +2680,7 @@ private boolean lastTapOk;
                 gr.setBackground(ui.box(CARD,6,god.isEmpty()?EDGE:GOLD,god.isEmpty()?1:2)); gr.setPadding(10,8,10,8);
                 LinearLayout.LayoutParams grl=new LinearLayout.LayoutParams(-1,-2); grl.setMargins(0,0,0,4); gr.setLayoutParams(grl);
                 TextView gl=new TextView(this);
-                gl.setText(god.isEmpty()?("god "+(slot==1?"I":"II")+": tap to set"):god);
+                gl.setText(god.isEmpty()?(Loc.t("god ","신 ")+(slot==1?"I":"II")+Loc.t(": tap to set", ": 탭해서 설정")):god);
                 gl.setTextColor(god.isEmpty()?ASH:BONE); gl.setTextSize(12);
                 gl.setTypeface(null, god.isEmpty()?android.graphics.Typeface.NORMAL:android.graphics.Typeface.BOLD);
                 gl.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1f));
@@ -2687,7 +2691,7 @@ private boolean lastTapOk;
                 if(!god.isEmpty()){
                     int picks=pool.getGodPicks(slot);
                     TextView pc=new TextView(this);
-                    StringBuilder ps=new StringBuilder("picks ");
+                    StringBuilder ps=new StringBuilder(Loc.t("picks ", "선택 "));
                     for(int i=0;i<3;i++) ps.append(i<picks?"⛧":"·");
                     pc.setText(ps.toString());
                     pc.setTextColor(picks>=2?GOLD:ASH); pc.setTextSize(12);
@@ -2713,10 +2717,10 @@ private boolean lastTapOk;
         TextView boon=new TextView(this);
         if(p1>=2 || p2>=2){
             String favored=p1>=p2?pool.getGod(1):pool.getGod(2);
-            boon.setText("✦ "+favored+" is favored — Boon armory comes at 4-7");
+            boon.setText(Loc.t("✦ "+favored+" is favored — Boon armory comes at 4-7", "✦ "+favored+" 우세 — 4-7에 축복 무기고 등장"));
             boon.setTextColor(GOLD);
         } else {
-            boon.setText("offerings at 2-4 / 3-4 / 4-4 · favor one god 2+ times for their Boon at 4-7");
+            boon.setText(Loc.t("offerings at 2-4 / 3-4 / 4-4 · favor one god 2+ times for their Boon at 4-7", "제물 2-4 / 3-4 / 4-4 · 한 신을 2회 이상 고르면 4-7에 축복 등장"));
             boon.setTextColor(DIM);
         }
         boon.setTextSize(9); boon.setPadding(2,2,2,10);
@@ -2749,8 +2753,8 @@ private boolean lastTapOk;
 
     private String accErrorMsg(){
         return TFTAccessibilityService.enabledInSettings(this)
-            ? "Accessibility is stuck: toggle TFT Scryer OFF then ON in Accessibility settings"
-            : "Enable Accessibility service first";
+            ? Loc.t("Accessibility is stuck: toggle TFT Scryer OFF then ON in Accessibility settings", "접근성이 멈춤: 접근성 설정에서 TFT Scryer를 껐다가 다시 켜 주세요")
+            : Loc.t("Enable Accessibility service first", "먼저 접근성 서비스를 켜 주세요");
     }
 
     private void buildSettings(LinearLayout root){
@@ -2760,28 +2764,31 @@ private boolean lastTapOk;
                 && TFTAccessibilityService.enabledInSettings(this);
 
         // ◇ PERMISSIONS
-        ui.addSecHdr(root, "PERMISSIONS", GOLD);
+        ui.addSecHdr(root, Loc.t("PERMISSIONS", "권한"), GOLD);
 
         LinearLayout accCard=new LinearLayout(this); accCard.setOrientation(LinearLayout.VERTICAL);
         accCard.setBackground(ui.box(CARD,6,accEnabled?GREEN:EDGE,accEnabled?2:1)); accCard.setPadding(12,10,12,10);
         LinearLayout.LayoutParams acardl=new LinearLayout.LayoutParams(-1,-2); acardl.setMargins(0,0,0,8); accCard.setLayoutParams(acardl);
-        TextView accLabel=new TextView(this); accLabel.setText("Accessibility (silent scan)");
+        TextView accLabel=new TextView(this); accLabel.setText(Loc.t("Accessibility (silent scan)", "접근성 (조용한 스캔)"));
         accLabel.setTextColor(ASH); accLabel.setTextSize(10); accLabel.setLetterSpacing(0.05f); accCard.addView(accLabel);
         TextView accStatus=new TextView(this);
-        accStatus.setText(accEnabled ? "Enabled — scan works silently, no app switch"
-                : accStuck ? "Stuck — switch shows ON but the service is not running"
-                : "Disabled — scan buttons will not work");
+        accStatus.setText(accEnabled ? Loc.t("Enabled — scan works silently, no app switch", "켜짐 — 앱 전환 없이 조용히 스캔")
+                : accStuck ? Loc.t("Stuck — switch shows ON but the service is not running", "멈춤 — 스위치는 켜짐이지만 서비스가 실행 중이 아님")
+                : Loc.t("Disabled — scan buttons will not work", "꺼짐 — 스캔 버튼이 작동하지 않음"));
         accStatus.setTextColor(accEnabled?GREEN:BLOODL);
         accStatus.setTextSize(13); accStatus.setTypeface(null,android.graphics.Typeface.BOLD); accCard.addView(accStatus);
         if(!accEnabled){
             String steps;
             if(accStuck){
-                steps = "Android did not restart the service (happens after updates).\n"
-                      + "Accessibility → TFT Scryer → toggle OFF, then ON again";
+                steps = Loc.t("Android did not restart the service (happens after updates).\n"
+                      + "Accessibility → TFT Scryer → toggle OFF, then ON again",
+                      "Android가 서비스를 다시 시작하지 않았습니다 (업데이트 후 흔함).\n"
+                      + "접근성 → TFT Scryer → 껐다가 다시 켜기");
             } else {
                 steps = Build.VERSION.SDK_INT >= 33
-                    ? "1. App settings below → Allow restricted settings\n2. Accessibility → TFT Scryer → On"
-                    : "Accessibility → TFT Scryer → On";
+                    ? Loc.t("1. App settings below → Allow restricted settings\n2. Accessibility → TFT Scryer → On",
+                            "1. 아래 앱 설정 → 제한된 설정 허용\n2. 접근성 → TFT Scryer → 켜기")
+                    : Loc.t("Accessibility → TFT Scryer → On", "접근성 → TFT Scryer → 켜기");
             }
             TextView accInstr=new TextView(this); accInstr.setText(steps);
             accInstr.setTextColor(ASH); accInstr.setTextSize(11); accInstr.setPadding(0,4,0,0); accCard.addView(accInstr);
@@ -2793,7 +2800,7 @@ private boolean lastTapOk;
             LinearLayout.LayoutParams abrp=new LinearLayout.LayoutParams(-1,-2); abrp.setMargins(0,0,0,12); accBtnRow.setLayoutParams(abrp);
             // restricted-settings step only applies to a first-time enable, not a stuck toggle
             if(Build.VERSION.SDK_INT >= 33 && !accStuck){
-                TextView appInfoBtn=new TextView(this); appInfoBtn.setText("App settings");
+                TextView appInfoBtn=new TextView(this); appInfoBtn.setText(Loc.t("App settings", "앱 설정"));
                 appInfoBtn.setTextColor(BONE); appInfoBtn.setTextSize(12); appInfoBtn.setGravity(Gravity.CENTER);
                 appInfoBtn.setPadding(0,10,0,10); appInfoBtn.setBackground(ui.box(CARD,6,EDGE,1));
                 LinearLayout.LayoutParams aibl=new LinearLayout.LayoutParams(0,-2,1f); aibl.setMargins(0,0,4,0); appInfoBtn.setLayoutParams(aibl);
@@ -2804,7 +2811,7 @@ private boolean lastTapOk;
                 }});
                 accBtnRow.addView(appInfoBtn);
             }
-            TextView accBtn=new TextView(this); accBtn.setText("Accessibility settings");
+            TextView accBtn=new TextView(this); accBtn.setText(Loc.t("Accessibility settings", "접근성 설정"));
             accBtn.setTextColor(BONE); accBtn.setTextSize(12); accBtn.setGravity(Gravity.CENTER);
             accBtn.setPadding(0,10,0,10); accBtn.setBackground(ui.box(CARD,6,EDGE,1));
             LinearLayout.LayoutParams abl=new LinearLayout.LayoutParams(0,-2,1f); accBtn.setLayoutParams(abl);
@@ -2816,14 +2823,14 @@ private boolean lastTapOk;
         }
 
         // ◇ SCAN
-        ui.addSecHdr(root, "SCAN", GOLD);
+        ui.addSecHdr(root, Loc.t("SCAN", "스캔"), GOLD);
 
         scanStatusTv=new TextView(this);
-        scanStatusTv.setText(lastScanStatus.isEmpty()?"tap Scan to auto-fill gold, level & augments":lastScanStatus);
+        scanStatusTv.setText(lastScanStatus.isEmpty()?Loc.t("tap Scan to auto-fill gold, level & augments", "스캔을 탭하면 골드·레벨·증강이 자동 입력됩니다"):lastScanStatus);
         scanStatusTv.setTextColor(lastScanStatus.startsWith("✓")?GREEN:(lastScanStatus.startsWith("✗")?BLOODL:ASH));
         scanStatusTv.setTextSize(11); scanStatusTv.setPadding(2,0,0,8); root.addView(scanStatusTv);
 
-        TextView scanBtn=new TextView(this); scanBtn.setText("Scan now");
+        TextView scanBtn=new TextView(this); scanBtn.setText(Loc.t("Scan now", "지금 스캔"));
         scanBtn.setTextColor(BONE); scanBtn.setTextSize(13); scanBtn.setGravity(Gravity.CENTER);
         scanBtn.setPadding(0,12,0,12); scanBtn.setBackground(ui.box(BLOOD,6,BLOODL,2));
         LinearLayout.LayoutParams sbl=new LinearLayout.LayoutParams(-1,-2); sbl.setMargins(0,0,0,4); scanBtn.setLayoutParams(sbl);
@@ -2831,18 +2838,18 @@ private boolean lastTapOk;
         root.addView(scanBtn);
 
         TextView scanHint=new TextView(this);
-        scanHint.setText("Reads gold, level & augments from TFT. Enable Accessibility above for silent scan with no app switch.");
+        scanHint.setText(Loc.t("Reads gold, level & augments from TFT. Enable Accessibility above for silent scan with no app switch.", "TFT 화면에서 골드·레벨·증강을 읽습니다. 앱 전환 없는 조용한 스캔은 위 접근성을 켜 주세요."));
         scanHint.setTextColor(DIM); scanHint.setTextSize(10); scanHint.setPadding(2,4,0,0); root.addView(scanHint);
 
         // ◇ DEBUG LOG
         LinearLayout logHdrRow=new LinearLayout(this); logHdrRow.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams lhrp=new LinearLayout.LayoutParams(-1,-2); lhrp.setMargins(0,14,0,4); logHdrRow.setLayoutParams(lhrp);
-        TextView logHdr=new TextView(this); logHdr.setText("◇ DEBUG LOG");
+        TextView logHdr=new TextView(this); logHdr.setText(Loc.t("◇ DEBUG LOG", "◇ 디버그 로그"));
         logHdr.setTextColor(GOLD); logHdr.setTextSize(11); logHdr.setTypeface(null,android.graphics.Typeface.BOLD);
         logHdr.setLetterSpacing(0.1f); logHdr.setPadding(2,0,0,0);
         LinearLayout.LayoutParams lhtp=new LinearLayout.LayoutParams(0,-2,1f); logHdr.setLayoutParams(lhtp);
         logHdrRow.addView(logHdr);
-        TextView copyLogBtn=new TextView(this); copyLogBtn.setText("⎘ copy");
+        TextView copyLogBtn=new TextView(this); copyLogBtn.setText(Loc.t("⎘ copy", "⎘ 복사"));
         copyLogBtn.setTextColor(ASH); copyLogBtn.setTextSize(10); copyLogBtn.setGravity(Gravity.CENTER);
         copyLogBtn.setBackground(ui.box(CARD,5,EDGE,1)); copyLogBtn.setPadding(18,7,18,7);
         LinearLayout.LayoutParams cplp=new LinearLayout.LayoutParams(-2,-2); cplp.setMargins(0,0,6,0); copyLogBtn.setLayoutParams(cplp);
@@ -2852,10 +2859,10 @@ private boolean lastTapOk;
             synchronized(scanLog){ for(String l:scanLog) sb.append(l).append("\n"); }
             android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(android.content.Context.CLIPBOARD_SERVICE);
             cm.setPrimaryClip(android.content.ClipData.newPlainText("tft-scan-log",sb.toString()));
-            Toast.makeText(OverlayService.this,"Log copied to clipboard",Toast.LENGTH_SHORT).show();
+            Toast.makeText(OverlayService.this,Loc.t("Log copied to clipboard","로그가 클립보드에 복사됨"),Toast.LENGTH_SHORT).show();
         }});
         logHdrRow.addView(copyLogBtn);
-        TextView clearLogBtn=new TextView(this); clearLogBtn.setText("✕ clear");
+        TextView clearLogBtn=new TextView(this); clearLogBtn.setText(Loc.t("✕ clear", "✕ 지우기"));
         clearLogBtn.setTextColor(ASH); clearLogBtn.setTextSize(10); clearLogBtn.setGravity(Gravity.CENTER);
         clearLogBtn.setBackground(ui.box(CARD,5,EDGE,1)); clearLogBtn.setPadding(18,7,18,7);
         ui.pressFeedback(clearLogBtn);
@@ -2868,7 +2875,7 @@ private boolean lastTapOk;
         // Debug scan: takes a popup screenshot and dumps every OCR block to the log
         // with its height and coordinates so you can diagnose detection failures.
         boolean canDbgScan = Build.VERSION.SDK_INT >= 31 && TFTAccessibilityService.instance != null;
-        TextView dbgScanBtn=new TextView(this); dbgScanBtn.setText("Debug scan (dump all OCR blocks)");
+        TextView dbgScanBtn=new TextView(this); dbgScanBtn.setText(Loc.t("Debug scan (dump all OCR blocks)", "디버그 스캔 (OCR 블록 전체 출력)"));
         dbgScanBtn.setTextColor(canDbgScan?BONE:ASH); dbgScanBtn.setTextSize(11); dbgScanBtn.setGravity(Gravity.CENTER);
         dbgScanBtn.setPadding(0,10,0,10); dbgScanBtn.setBackground(ui.box(CARD,6,canDbgScan?EDGE:DIM,1));
         LinearLayout.LayoutParams dbgl=new LinearLayout.LayoutParams(-1,-2); dbgl.setMargins(0,6,0,4); dbgScanBtn.setLayoutParams(dbgl);
@@ -2889,7 +2896,7 @@ private boolean lastTapOk;
         LinearLayout.LayoutParams lbp=new LinearLayout.LayoutParams(-1,-2); lbp.setMargins(0,0,0,0); logBox.setLayoutParams(lbp);
         synchronized(scanLog){
             if(scanLog.isEmpty()){
-                TextView empty=new TextView(this); empty.setText("no scan log yet — tap Scan Now");
+                TextView empty=new TextView(this); empty.setText(Loc.t("no scan log yet — tap Scan Now", "스캔 로그 없음 — ‘지금 스캔’을 탭하세요"));
                 empty.setTextColor(DIM); empty.setTextSize(10); logBox.addView(empty);
             } else {
                 for(String line : scanLog){
@@ -2906,7 +2913,7 @@ private boolean lastTapOk;
         // first-time user sees one screen (enable accessibility → test a scan)
         // instead of seventeen sections of dials.
         TextView advBtn=new TextView(this);
-        advBtn.setText(setupAdvanced?"▾  HIDE ADVANCED SETTINGS":"▸  ADVANCED SETTINGS & CALIBRATION");
+        advBtn.setText(setupAdvanced?Loc.t("▾  HIDE ADVANCED SETTINGS","▾  고급 설정 숨기기"):Loc.t("▸  ADVANCED SETTINGS & CALIBRATION","▸  고급 설정 및 캘리브레이션"));
         advBtn.setTextColor(BONE); advBtn.setTextSize(13); advBtn.setGravity(Gravity.CENTER);
         advBtn.setTypeface(null,android.graphics.Typeface.BOLD);
         advBtn.setPadding(0,13,0,13); advBtn.setBackground(ui.box(CARD,6,setupAdvanced?GOLD:EDGE,setupAdvanced?2:1));
@@ -2918,7 +2925,7 @@ private boolean lastTapOk;
         root.addView(advBtn);
         if(!setupAdvanced){
             TextView advHint=new TextView(this);
-            advHint.setText("Scanning already works with the defaults. In here: looks, behavior, automation calibration, and debug tools.");
+            advHint.setText(Loc.t("Scanning already works with the defaults. In here: looks, behavior, automation calibration, and debug tools.", "기본값만으로 스캔이 작동합니다. 여기에는 화면·동작·자동화 캘리브레이션·디버그 도구가 있습니다."));
             advHint.setTextColor(DIM); advHint.setTextSize(10); advHint.setPadding(2,2,2,8);
             root.addView(advHint);
             return;
@@ -2927,12 +2934,12 @@ private boolean lastTapOk;
         // ◇ TEMPLATES
         // ◇ GAME MODE — same shared champion pool in every PvP mode; the advice
         // panels adapt (Hyper Roll has no interest/streak econ, Tocker's is PvE)
-        ui.addSecHdr(root, "GAME MODE", GOLD);
-        ui.pickRow(root, GAME_MODES, new int[]{0,1,2,3,4}, pool.getGameMode(), 9,
+        ui.addSecHdr(root, Loc.t("GAME MODE", "게임 모드"), GOLD);
+        ui.pickRow(root, Loc.ko()?new String[]{"스탠다드","하이퍼 롤","더블 업","토커스","이벤트"}:GAME_MODES, new int[]{0,1,2,3,4}, pool.getGameMode(), 9,
             new Ui.PickSetter(){ public void pick(int v){
                 if(v==4 && !SetData.eventAvailable()){
                     Toast.makeText(OverlayService.this,
-                        "No event-pool data yet — it arrives automatically via data sync once the event roster is published",
+                        Loc.t("No event-pool data yet — it arrives automatically via data sync once the event roster is published", "아직 이벤트 풀 데이터가 없습니다 — 이벤트 로스터가 공개되면 데이터 동기화로 자동 반영됩니다"),
                         Toast.LENGTH_LONG).show();
                     return;
                 }
@@ -2945,14 +2952,14 @@ private boolean lastTapOk;
                 buzz(); showPanel();
             }});
         TextView gmHint=new TextView(this);
-        gmHint.setText("adjusts the econ & pool advice to the mode you queue — EVENT swaps to the event queue's own champion pool when its roster is published");
+        gmHint.setText(Loc.t("adjusts the econ & pool advice to the mode you queue — EVENT swaps to the event queue's own champion pool when its roster is published", "선택한 게임 모드에 맞게 경제·풀 조언을 조정합니다 — 이벤트는 로스터가 공개되면 전용 챔피언 풀로 바뀝니다"));
         gmHint.setTextColor(DIM); gmHint.setTextSize(10); gmHint.setPadding(2,0,2,8); root.addView(gmHint);
 
         // ◇ MORE SETTINGS — the long tail of tweakables folds away so first-time
         // SETUP is just permissions + scan + calibration
         final TextView moreTv=new TextView(this);
-        moreTv.setText(setupShowAll?"▾ MORE SETTINGS — tap to hide"
-                :"▸ MORE SETTINGS — display, HUD, automation, templates…");
+        moreTv.setText(setupShowAll?Loc.t("▾ MORE SETTINGS — tap to hide","▾ 더 많은 설정 — 탭해서 숨기기")
+                :Loc.t("▸ MORE SETTINGS — display, HUD, automation, templates…","▸ 더 많은 설정 — 화면, HUD, 자동화, 템플릿…"));
         moreTv.setTextColor(setupShowAll?BONE:ASH); moreTv.setTextSize(ui.ts(11));
         moreTv.setTypeface(null,android.graphics.Typeface.BOLD);
         moreTv.setPadding(14,12,14,12);
@@ -2969,16 +2976,16 @@ private boolean lastTapOk;
         root.addView(advBox);
         root=advBox;   // sections below the fold add themselves in here
 
-        ui.addSecHdr(root, "TEMPLATES", GOLD);
+        ui.addSecHdr(root, Loc.t("TEMPLATES", "템플릿"), GOLD);
         int tplCount=ChampionTemplates.boardTemplateCount();
         TextView tplCountTv=new TextView(this);
         tplCountTv.setText(tplCount==0
-            ?"No champion sprites learned yet (they're learned automatically during scans)"
-            :tplCount+" champion sprite"+(tplCount==1?"":"s")+" learned (used to recognise units without tapping)");
+            ?Loc.t("No champion sprites learned yet (they're learned automatically during scans)","아직 학습된 챔피언 스프라이트가 없습니다 (스캔 중 자동 학습)")
+            :Loc.t(tplCount+" champion sprite"+(tplCount==1?"":"s")+" learned (used to recognise units without tapping)", "챔피언 스프라이트 "+tplCount+"개 학습됨 (탭 없이 유닛 인식에 사용)"));
         tplCountTv.setTextColor(tplCount>0?ASH:DIM); tplCountTv.setTextSize(11); tplCountTv.setPadding(2,0,0,6);
         root.addView(tplCountTv);
         if(tplCount>0){
-            TextView clearTpl=new TextView(this); clearTpl.setText("Forget learned sprites");
+            TextView clearTpl=new TextView(this); clearTpl.setText(Loc.t("Forget learned sprites", "학습한 스프라이트 삭제"));
             clearTpl.setTextColor(BONE); clearTpl.setTextSize(12); clearTpl.setGravity(Gravity.CENTER);
             clearTpl.setPadding(0,10,0,10); clearTpl.setBackground(ui.box(0xFF1A0C0E,6,BLOOD,2));
             LinearLayout.LayoutParams ctll=new LinearLayout.LayoutParams(-1,-2); ctll.setMargins(0,0,0,6); clearTpl.setLayoutParams(ctll);
@@ -2994,7 +3001,7 @@ private boolean lastTapOk;
         LinearLayout.LayoutParams sdl=new LinearLayout.LayoutParams(-1,-2); sdl.setMargins(0,14,0,14); scanDiv.setLayoutParams(sdl);
         root.addView(scanDiv);
 
-        ui.addSecHdr(root, "TRANSPARENCY", GOLD);
+        ui.addSecHdr(root, Loc.t("TRANSPARENCY", "투명도"), GOLD);
 
         int alphaPct=Math.round(pool.getAlpha()*100);
         final TextView alphaLabel=new TextView(this);
@@ -3026,29 +3033,29 @@ private boolean lastTapOk;
         });
         root.addView(alphaBar);
 
-        ui.addSecHdr(root, "HAPTIC", GOLD);
-        ui.pickRow(root, new String[]{"ON","OFF"}, new int[]{1,0}, pool.getHaptic()?1:0, 0,
+        ui.addSecHdr(root, Loc.t("HAPTIC", "진동"), GOLD);
+        ui.pickRow(root, Loc.ko()?new String[]{"켜짐","꺼짐"}:new String[]{"ON","OFF"}, new int[]{1,0}, pool.getHaptic()?1:0, 0,
             new Ui.PickSetter(){ public void pick(int v){ pool.setHaptic(v==1); showPanel(); }});
 
-        ui.addSecHdr(root, "IN-GAME HUD", GOLD);
+        ui.addSecHdr(root, Loc.t("IN-GAME HUD", "인게임 HUD"), GOLD);
 
         TextView hudHint=new TextView(this);
-        hudHint.setText("Drag the GOLD pill (tracked gold + projected income) above your gold counter; drag the XP pill above the level button. With AUTO GOLD & XP on, accuracy depends on the GOLD pill position — place it directly above your counter.");
+        hudHint.setText(Loc.t("Drag the GOLD pill (tracked gold + projected income) above your gold counter; drag the XP pill above the level button. With AUTO GOLD & XP on, accuracy depends on the GOLD pill position — place it directly above your counter.", "골드 알약(추적 골드 + 예상 수입)을 게임 골드 카운터 위로, 경험치 알약을 레벨 버튼 위로 끌어다 놓으세요. 자동 골드·XP를 켜면 정확도는 골드 알약 위치에 달려 있습니다 — 카운터 바로 위에 두세요."));
         hudHint.setTextColor(DIM); hudHint.setTextSize(10); hudHint.setPadding(2,0,0,8); root.addView(hudHint);
 
-        ui.pickRow(root, new String[]{"ON","OFF"}, new int[]{1,0}, pool.getHudEnabled()?1:0, 14,
+        ui.pickRow(root, Loc.ko()?new String[]{"켜짐","꺼짐"}:new String[]{"ON","OFF"}, new int[]{1,0}, pool.getHudEnabled()?1:0, 14,
             new Ui.PickSetter(){ public void pick(int v){ pool.setHudEnabled(v==1); if(v==1) addHud(); else removeHud(); showPanel(); }});
 
-        ui.addSecHdr(root, "AUTO GOLD & XP", GOLD);
+        ui.addSecHdr(root, Loc.t("AUTO GOLD & XP", "자동 골드·XP"), GOLD);
 
         TextView gwHint=new TextView(this);
-        gwHint.setText("Reads gold and XP in the background every few seconds. Position the GOLD pill right above your counter for an accurate read. Pauses during scans and hunts. Needs the accessibility service.");
+        gwHint.setText(Loc.t("Reads gold and XP in the background every few seconds. Position the GOLD pill right above your counter for an accurate read. Pauses during scans and hunts. Needs the accessibility service.", "몇 초마다 백그라운드에서 골드와 XP를 읽습니다. 정확히 읽으려면 골드 알약을 카운터 바로 위에 두세요. 스캔·사냥 중에는 멈춥니다. 접근성 서비스가 필요합니다."));
         gwHint.setTextColor(DIM); gwHint.setTextSize(10); gwHint.setPadding(2,0,0,8); root.addView(gwHint);
 
         boolean curGw=pool.getGoldWatch();
         LinearLayout gwRow=new LinearLayout(this); gwRow.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams gwRowLp=new LinearLayout.LayoutParams(-1,-2); gwRowLp.setMargins(0,0,0,14); gwRow.setLayoutParams(gwRowLp);
-        String[] gwLabels={"ON","OFF"}; boolean[] gwVals={true,false};
+        String[] gwLabels=Loc.ko()?new String[]{"켜짐","꺼짐"}:new String[]{"ON","OFF"}; boolean[] gwVals={true,false};
         for(int i=0;i<2;i++){
             final boolean gv=gwVals[i];
             TextView btn=new TextView(this); btn.setText(gwLabels[i]);
@@ -3070,65 +3077,65 @@ private boolean lastTapOk;
         }
         root.addView(gwRow);
 
-        ui.addSecHdr(root, "SHOP POSITION (hunt)", GOLD);
+        ui.addSecHdr(root, Loc.t("SHOP POSITION (hunt)", "상점 위치 (사냥)"), GOLD);
 
         TextView spHint=new TextView(this);
-        spHint.setText("Where THE HUNT starts looking for the shop. It now finds the shop by itself within a few seconds either way — set this only to skip that brief search.");
+        spHint.setText(Loc.t("Where THE HUNT starts looking for the shop. It now finds the shop by itself within a few seconds either way — set this only to skip that brief search.", "사냥이 상점을 찾기 시작하는 위치입니다. 이제 몇 초 안에 스스로 찾으므로, 짧은 탐색을 건너뛸 때만 설정하세요."));
         spHint.setTextColor(DIM); spHint.setTextSize(10); spHint.setPadding(2,0,0,8); root.addView(spHint);
 
-        ui.pickRow(root, new String[]{"Auto","Top","Bottom"}, new int[]{0,1,2}, pool.getShopPos(), 14,
+        ui.pickRow(root, Loc.ko()?new String[]{"자동","위","아래"}:new String[]{"Auto","Top","Bottom"}, new int[]{0,1,2}, pool.getShopPos(), 14,
             new Ui.PickSetter(){ public void pick(int v){ pool.setShopPos(v); showPanel(); }});
 
-        ui.addSecHdr(root, "OPEN TAB", GOLD);
+        ui.addSecHdr(root, Loc.t("OPEN TAB", "시작 탭"), GOLD);
 
-        ui.pickRow(root, new String[]{"smart","always pool","last tab"}, new int[]{0,1,2}, pool.getStartTab(), 0,
+        ui.pickRow(root, Loc.ko()?new String[]{"스마트","항상 풀","마지막 탭"}:new String[]{"smart","always pool","last tab"}, new int[]{0,1,2}, pool.getStartTab(), 0,
             new Ui.PickSetter(){ public void pick(int v){ pool.setStartTab(v); showPanel(); }});
 
         // ---- AUTOMATION ----
-        ui.addSecHdr(root, "AUTOMATION", GOLD);
+        ui.addSecHdr(root, Loc.t("AUTOMATION", "자동화"), GOLD);
         boolean aso=pool.getAutoScanOnOpen();
         TextView asoBtn=new TextView(this);
-        asoBtn.setText((aso?"✓ ":"")+"auto-scan on open");
+        asoBtn.setText((aso?"✓ ":"")+Loc.t("auto-scan on open", "열 때 자동 스캔"));
         asoBtn.setTextColor(BONE); asoBtn.setTextSize(12); asoBtn.setGravity(Gravity.CENTER); asoBtn.setPadding(0,11,0,11);
         asoBtn.setBackground(ui.box(aso?BLOOD:CARD,6,aso?BLOODL:EDGE,aso?2:1));
         LinearLayout.LayoutParams asol=new LinearLayout.LayoutParams(-1,-2); asol.setMargins(0,0,0,4); asoBtn.setLayoutParams(asol);
         asoBtn.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){ pool.setAutoScanOnOpen(!pool.getAutoScanOnOpen()); showPanel(); }});
         ui.pressFeedback(asoBtn); root.addView(asoBtn);
-        TextView asoHint=new TextView(this); asoHint.setText("a quick tap on the sigil reads gold & level straight away — no SCRY tap (needs the accessibility screenshot)");
+        TextView asoHint=new TextView(this); asoHint.setText(Loc.t("a quick tap on the sigil reads gold & level straight away — no SCRY tap (needs the accessibility screenshot)", "문양을 짧게 탭하면 바로 골드·레벨을 읽습니다 — 스캔 버튼 불필요 (접근성 스크린샷 필요)"));
         asoHint.setTextColor(DIM); asoHint.setTextSize(10); asoHint.setPadding(2,0,2,8); root.addView(asoHint);
 
         boolean sl=pool.getSmartLanding();
         TextView slBtn=new TextView(this);
-        slBtn.setText((sl?"✓ ":"")+"open results after a scan");
+        slBtn.setText((sl?"✓ ":"")+Loc.t("open results after a scan", "스캔 후 결과 탭 열기"));
         slBtn.setTextColor(BONE); slBtn.setTextSize(12); slBtn.setGravity(Gravity.CENTER); slBtn.setPadding(0,11,0,11);
         slBtn.setBackground(ui.box(sl?BLOOD:CARD,6,sl?BLOODL:EDGE,sl?2:1));
         LinearLayout.LayoutParams sll=new LinearLayout.LayoutParams(-1,-2); sll.setMargins(0,0,0,4); slBtn.setLayoutParams(sll);
         slBtn.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){ pool.setSmartLanding(!pool.getSmartLanding()); showPanel(); }});
         ui.pressFeedback(slBtn); root.addView(slBtn);
-        TextView slHint=new TextView(this); slHint.setText("after a scan, jump to the GOLD tab to see what was read instead of staying on SETUP");
+        TextView slHint=new TextView(this); slHint.setText(Loc.t("after a scan, jump to the GOLD tab to see what was read instead of staying on SETUP", "스캔 후 설정 탭에 머무르지 않고 골드 탭으로 이동해 결과를 보여줍니다"));
         slHint.setTextColor(DIM); slHint.setTextSize(10); slHint.setPadding(2,0,2,8); root.addView(slHint);
 
         // ---- AUTO-CLOSE PANEL ----
-        ui.addSecHdr(root, "AUTO-CLOSE PANEL", GOLD);
-        TextView acHint=new TextView(this); acHint.setText("closes the panel automatically after this many seconds — matches the planning phase so you never leave it open mid-fight");
+        ui.addSecHdr(root, Loc.t("AUTO-CLOSE PANEL", "패널 자동 닫기"), GOLD);
+        TextView acHint=new TextView(this); acHint.setText(Loc.t("closes the panel automatically after this many seconds — matches the planning phase so you never leave it open mid-fight", "이 시간(초)이 지나면 패널이 자동으로 닫힙니다 — 준비 단계에 맞춰 전투 중에 열려 있는 일을 막습니다"));
         acHint.setTextColor(DIM); acHint.setTextSize(10); acHint.setPadding(2,0,2,8); root.addView(acHint);
-        ui.pickRow(root, new String[]{"15s","30s","45s","off"}, new int[]{15,30,45,0}, pool.getPanelTimeout(), 0,
+        ui.pickRow(root, Loc.ko()?new String[]{"15초","30초","45초","끔"}:new String[]{"15s","30s","45s","off"}, new int[]{15,30,45,0}, pool.getPanelTimeout(), 0,
             new Ui.PickSetter(){ public void pick(int v){ pool.setPanelTimeout(v); showPanel(); }});
 
         // ---- DISPLAY ----
-        ui.addSecHdr(root, "DISPLAY", GOLD);
+        ui.addSecHdr(root, Loc.t("DISPLAY", "화면"), GOLD);
 
         // compact tab row
         boolean compact=pool.getCompactTabs();
         LinearLayout ctRow=new LinearLayout(this); ctRow.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams ctrl=new LinearLayout.LayoutParams(-1,-2); ctrl.setMargins(0,0,0,6); ctRow.setLayoutParams(ctrl);
-        TextView ctOn=new TextView(this); ctOn.setText("compact tabs");
+        TextView ctOn=new TextView(this); ctOn.setText(Loc.t("compact tabs", "탭 이름 숨김"));
         ctOn.setTextColor(BONE); ctOn.setTextSize(12); ctOn.setGravity(Gravity.CENTER); ctOn.setPadding(0,10,0,10);
         ctOn.setBackground(ui.box(compact?BLOOD:CARD,6,compact?BLOODL:EDGE,compact?2:1));
         ctOn.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1f));
         ctOn.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){ pool.setCompactTabs(!pool.getCompactTabs()); showPanel(); }});
         ui.pressFeedback(ctOn); ctRow.addView(ctOn);
-        TextView ltOn=new TextView(this); ltOn.setText("large text");
+        TextView ltOn=new TextView(this); ltOn.setText(Loc.t("large text", "큰 글씨"));
         boolean large=pool.getLargeText();
         ltOn.setTextColor(BONE); ltOn.setTextSize(12); ltOn.setGravity(Gravity.CENTER); ltOn.setPadding(0,10,0,10);
         ltOn.setBackground(ui.box(large?BLOOD:CARD,6,large?BLOODL:EDGE,large?2:1));
@@ -3138,37 +3145,37 @@ private boolean lastTapOk;
         root.addView(ctRow);
 
         // panel width
-        ui.pickRow(root, new String[]{"slim","narrow","medium","full"}, new int[]{60,70,78,96}, pool.getPanelWidthPct(), 0,
+        ui.pickRow(root, Loc.ko()?new String[]{"슬림","좁게","중간","전체"}:new String[]{"slim","narrow","medium","full"}, new int[]{60,70,78,96}, pool.getPanelWidthPct(), 0,
             new Ui.PickSetter(){ public void pick(int v){ pool.setPanelWidthPct(v); reopenPanelResized(); }});
-        TextView wHint=new TextView(this); wHint.setText("slim = less game obstruction  ·  full = default");
+        TextView wHint=new TextView(this); wHint.setText(Loc.t("slim = less game obstruction  ·  full = default", "슬림 = 게임을 덜 가림  ·  전체 = 기본"));
         wHint.setTextColor(DIM); wHint.setTextSize(10); wHint.setPadding(2,4,2,0); root.addView(wHint);
 
         // panel height + anchor: a half-height panel pinned top or bottom keeps
         // the shop (or the board) visible while the panel is open
-        TextView phLbl=new TextView(this); phLbl.setText("PANEL HEIGHT");
+        TextView phLbl=new TextView(this); phLbl.setText(Loc.t("PANEL HEIGHT", "패널 높이"));
         phLbl.setTextColor(ASH); phLbl.setTextSize(10); phLbl.setLetterSpacing(0.08f); phLbl.setPadding(2,12,0,2);
         root.addView(phLbl);
-        ui.pickRow(root, new String[]{"tall","half"}, new int[]{86,52}, pool.getPanelHeightPct(), 0,
+        ui.pickRow(root, Loc.ko()?new String[]{"높게","절반"}:new String[]{"tall","half"}, new int[]{86,52}, pool.getPanelHeightPct(), 0,
             new Ui.PickSetter(){ public void pick(int v){ pool.setPanelHeightPct(v); reopenPanelResized(); }});
 
-        TextView paLbl=new TextView(this); paLbl.setText("PANEL POSITION");
+        TextView paLbl=new TextView(this); paLbl.setText(Loc.t("PANEL POSITION", "패널 위치"));
         paLbl.setTextColor(ASH); paLbl.setTextSize(10); paLbl.setLetterSpacing(0.08f); paLbl.setPadding(2,12,0,2);
         root.addView(paLbl);
-        ui.pickRow(root, new String[]{"top","middle","bottom"}, new int[]{1,0,2}, pool.getPanelAnchor(), 0,
+        ui.pickRow(root, Loc.ko()?new String[]{"위","가운데","아래"}:new String[]{"top","middle","bottom"}, new int[]{1,0,2}, pool.getPanelAnchor(), 0,
             new Ui.PickSetter(){ public void pick(int v){ pool.setPanelAnchor(v); reopenPanelResized(); }});
-        TextView paHint=new TextView(this); paHint.setText("half height + top keeps your shop visible while you read the odds");
+        TextView paHint=new TextView(this); paHint.setText(Loc.t("half height + top keeps your shop visible while you read the odds", "절반 높이 + 위 위치면 확률을 보는 동안 상점이 가려지지 않습니다"));
         paHint.setTextColor(DIM); paHint.setTextSize(10); paHint.setPadding(2,4,2,0); root.addView(paHint);
 
         // sigil size
-        TextView sigLbl=new TextView(this); sigLbl.setText("SIGIL SIZE");
+        TextView sigLbl=new TextView(this); sigLbl.setText(Loc.t("SIGIL SIZE", "문양 크기"));
         sigLbl.setTextColor(ASH); sigLbl.setTextSize(10); sigLbl.setLetterSpacing(0.08f); sigLbl.setPadding(2,12,0,2);
         root.addView(sigLbl);
-        ui.pickRow(root, new String[]{"small","normal","large"}, new int[]{80,100,125}, pool.getSigilScalePct(), 0,
+        ui.pickRow(root, Loc.ko()?new String[]{"작게","보통","크게"}:new String[]{"small","normal","large"}, new int[]{80,100,125}, pool.getSigilScalePct(), 0,
             new Ui.PickSetter(){ public void pick(int v){ pool.setSigilScalePct(v); rebuildButton(); showPanel(); }});
 
         // accent theme — recolors buttons / highlights / the sigil; each swatch
         // previews its own bright accent so the choice is visible before tapping
-        TextView thLbl=new TextView(this); thLbl.setText("ACCENT");
+        TextView thLbl=new TextView(this); thLbl.setText(Loc.t("ACCENT", "강조색"));
         thLbl.setTextColor(ASH); thLbl.setTextSize(10); thLbl.setLetterSpacing(0.08f); thLbl.setPadding(2,12,0,2);
         root.addView(thLbl);
         int curTheme=pool.getAccentTheme();
@@ -3176,7 +3183,7 @@ private boolean lastTapOk;
         for(int i=0;i<THEMES.length;i++){
             final int tv=i; boolean sel=(curTheme==i);
             int bright=THEMES[i][1];
-            TextView btn=new TextView(this); btn.setText(THEME_NAMES[i]);
+            TextView btn=new TextView(this); btn.setText(Loc.ko()?new String[]{"블러드","보이드","어비스","엠버"}[i]:THEME_NAMES[i]);
             btn.setTextColor(sel?BONE:ASH); btn.setTextSize(11); btn.setGravity(Gravity.CENTER); btn.setPadding(0,10,0,10);
             // selected = filled with the theme's bright accent; otherwise the
             // accent is just the border so every option still shows its color
@@ -3189,9 +3196,9 @@ private boolean lastTapOk;
         }
         root.addView(thRow);
 
-        ui.addSecHdr(root, "POSITION", GOLD);
+        ui.addSecHdr(root, Loc.t("POSITION", "위치"), GOLD);
 
-        TextView resetPos=new TextView(this); resetPos.setText("Reset button position");
+        TextView resetPos=new TextView(this); resetPos.setText(Loc.t("Reset button position", "버튼 위치 초기화"));
         resetPos.setTextColor(BONE); resetPos.setTextSize(12); resetPos.setGravity(Gravity.CENTER);
         resetPos.setPadding(0,10,0,10);
         resetPos.setBackground(ui.box(CARD,6,EDGE,1));
@@ -3202,28 +3209,28 @@ private boolean lastTapOk;
         }});
         root.addView(resetPos);
 
-        ui.addSecHdr(root, "SMART SCAN", GOLD);
+        ui.addSecHdr(root, Loc.t("SMART SCAN", "스마트 스캔"), GOLD);
 
         TextView ssInfo=new TextView(this);
-        ssInfo.setText("Auto Scan finds units by their health bar and taps the exact spot, so calibration barely matters. Turn off to tap the calibrated grid instead.");
+        ssInfo.setText(Loc.t("Auto Scan finds units by their health bar and taps the exact spot, so calibration barely matters. Turn off to tap the calibrated grid instead.", "자동 스캔은 체력바로 유닛을 찾아 정확한 위치를 탭하므로 캘리브레이션이 거의 필요 없습니다. 끄면 보정된 그리드를 탭합니다."));
         ssInfo.setTextColor(ASH); ssInfo.setTextSize(10); ssInfo.setPadding(2,0,0,6); root.addView(ssInfo);
 
-        ui.pickRow(root, new String[]{"ON","OFF"}, new int[]{1,0}, pool.getSmartScan()?1:0, 0,
+        ui.pickRow(root, Loc.ko()?new String[]{"켜짐","꺼짐"}:new String[]{"ON","OFF"}, new int[]{1,0}, pool.getSmartScan()?1:0, 0,
             new Ui.PickSetter(){ public void pick(int v){ pool.setSmartScan(v==1); showPanel(); }});
 
         root=setupOuter;   // back above the fold — scan essentials stay visible
 
-        ui.addSecHdr(root, "FAST SCAN", GOLD);
+        ui.addSecHdr(root, Loc.t("FAST SCAN", "고속 스캔"), GOLD);
 
         TextView fsInfo=new TextView(this);
         fsInfo.setText(scanFastReady
-            ? "Active — Board Scan and Opp Scan poll the live screen recording instantly, with no 1-second wait between checks."
-            : "Keeps a screen-recording permission alive so Board Scan and Opp Scan poll instantly instead of waiting on the screenshot rate limit. One-time permission prompt; off by default.");
+            ? Loc.t("Active — Board Scan and Opp Scan poll the live screen recording instantly, with no 1-second wait between checks.", "활성 — 보드 스캔과 상대 스캔이 1초 대기 없이 실시간 화면 녹화를 즉시 읽습니다.")
+            : Loc.t("Keeps a screen-recording permission alive so Board Scan and Opp Scan poll instantly instead of waiting on the screenshot rate limit. One-time permission prompt; off by default.", "화면 녹화 권한을 유지해 스크린샷 속도 제한 없이 즉시 스캔합니다. 한 번만 허용하면 되고 기본은 꺼짐입니다."));
         fsInfo.setTextColor(scanFastReady?GREEN:ASH); fsInfo.setTextSize(10); fsInfo.setPadding(2,0,0,6); root.addView(fsInfo);
 
         LinearLayout fsRow=new LinearLayout(this); fsRow.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams fsRowLp=new LinearLayout.LayoutParams(-1,-2); fsRowLp.setMargins(0,0,0,14); fsRow.setLayoutParams(fsRowLp);
-        String[] fsLabels={"ON","OFF"}; boolean[] fsVals={true,false};
+        String[] fsLabels=Loc.ko()?new String[]{"켜짐","꺼짐"}:new String[]{"ON","OFF"}; boolean[] fsVals={true,false};
         for(int i=0;i<2;i++){
             final boolean fv=fsVals[i];
             TextView btn=new TextView(this); btn.setText(fsLabels[i]);
@@ -3247,14 +3254,14 @@ private boolean lastTapOk;
 
         root=advBox;   // Visual ID toggle is a tweakable — below the fold
 
-        ui.addSecHdr(root, "INSTANT VISUAL ID", GOLD);
+        ui.addSecHdr(root, Loc.t("INSTANT VISUAL ID", "즉시 시각 인식"), GOLD);
 
         TextView vidInfo=new TextView(this);
         int sprites=ChampionTemplates.boardTemplateCount();
-        vidInfo.setText("Learns champions from popup reads; future scans skip the tap for known units. Uncertain matches still tap. Sprites learned: "+sprites+".");
+        vidInfo.setText(Loc.t("Learns champions from popup reads; future scans skip the tap for known units. Uncertain matches still tap. Sprites learned: "+sprites+".", "팝업 판독으로 챔피언을 학습해 아는 유닛은 다음 스캔에서 탭을 생략합니다. 불확실하면 탭합니다. 학습된 스프라이트: "+sprites+"."));
         vidInfo.setTextColor(ASH); vidInfo.setTextSize(10); vidInfo.setPadding(2,0,0,6); root.addView(vidInfo);
 
-        ui.pickRow(root, new String[]{"ON","OFF"}, new int[]{1,0}, pool.getVisualId()?1:0, 0,
+        ui.pickRow(root, Loc.ko()?new String[]{"켜짐","꺼짐"}:new String[]{"ON","OFF"}, new int[]{1,0}, pool.getVisualId()?1:0, 0,
             new Ui.PickSetter(){ public void pick(int v){ pool.setVisualId(v==1); showPanel(); }});
 
         root=setupOuter;   // calibration + everything after stays above the fold
@@ -3265,15 +3272,15 @@ private boolean lastTapOk;
         LinearLayout.LayoutParams cdlp=new LinearLayout.LayoutParams(-1,-2); cdlp.setMargins(0,14,0,14); calDiv.setLayoutParams(cdlp);
         root.addView(calDiv);
 
-        String calMode = isPortrait ? "PORTRAIT" : "LANDSCAPE";
-        ui.addSecHdr(root, "CALIBRATE SCAN  (" + calMode + ")", GOLD);
+        String calMode = isPortrait ? Loc.t("PORTRAIT","세로") : Loc.t("LANDSCAPE","가로");
+        ui.addSecHdr(root, Loc.t("CALIBRATE SCAN  (", "스캔 캘리브레이션  (") + calMode + ")", GOLD);
 
         TextView calInfo=new TextView(this);
-        calInfo.setText("Optional when Smart Scan is on — Auto Scan finds units by their health bars and does not use these positions. Calibration only sets the grid used as a fallback. Tap SHOW DOTS to see what Smart Scan actually detects.");
+        calInfo.setText(Loc.t("Optional when Smart Scan is on — Auto Scan finds units by their health bars and does not use these positions. Calibration only sets the grid used as a fallback. Tap SHOW DOTS to see what Smart Scan actually detects.", "스마트 스캔을 켜면 선택 사항입니다 — 자동 스캔은 체력바로 유닛을 찾으므로 이 위치를 쓰지 않습니다. 캘리브레이션은 예비용 그리드만 정합니다. ‘점 표시’를 누르면 스마트 스캔이 실제로 감지하는 위치를 볼 수 있습니다."));
         calInfo.setTextColor(ASH); calInfo.setTextSize(10); calInfo.setPadding(2,0,0,8);
         root.addView(calInfo);
 
-        TextView autoCalBtn=new TextView(this); autoCalBtn.setText("AUTO-CALIBRATE FROM BOARD");
+        TextView autoCalBtn=new TextView(this); autoCalBtn.setText(Loc.t("AUTO-CALIBRATE FROM BOARD", "보드 기준 자동 캘리브레이션"));
         autoCalBtn.setTextColor(BONE); autoCalBtn.setTextSize(13); autoCalBtn.setGravity(Gravity.CENTER);
         autoCalBtn.setPadding(0,12,0,12); autoCalBtn.setBackground(ui.box(0xFF0D1A1A,6,0xFF00B0B0,2));
         LinearLayout.LayoutParams acbl=new LinearLayout.LayoutParams(-1,-2); acbl.setMargins(0,0,0,6); autoCalBtn.setLayoutParams(acbl);
@@ -3281,7 +3288,7 @@ private boolean lastTapOk;
         root.addView(autoCalBtn);
 
         TextView autoCalHint=new TextView(this);
-        autoCalHint.setText("Instantly places the grid at the board's measured standard position — works in any phase, on any arena. Verify with SHOW DOTS; use ADJUST GRID only if your device needs a nudge.");
+        autoCalHint.setText(Loc.t("Instantly places the grid at the board's measured standard position — works in any phase, on any arena. Verify with SHOW DOTS; use ADJUST GRID only if your device needs a nudge.", "보드의 측정된 표준 위치로 그리드를 즉시 배치합니다 — 어느 단계·어느 맵에서도 됩니다. ‘점 표시’로 확인하고, 기기별 미세 조정이 필요할 때만 그리드 조정을 쓰세요."));
         autoCalHint.setTextColor(ASH); autoCalHint.setTextSize(10); autoCalHint.setPadding(2,0,0,10);
         root.addView(autoCalHint);
 
@@ -3289,7 +3296,7 @@ private boolean lastTapOk;
         // Lets the owner validate scanning on a saved screenshot; not for end users,
         // who will test in a live game.
         if(pool.isDevMode()){
-            TextView imgScanBtn=new TextView(this); imgScanBtn.setText("SCAN FROM IMAGE (dev test)");
+            TextView imgScanBtn=new TextView(this); imgScanBtn.setText(Loc.t("SCAN FROM IMAGE (dev test)", "이미지로 스캔 (개발용)"));
             imgScanBtn.setTextColor(BONE); imgScanBtn.setTextSize(13); imgScanBtn.setGravity(Gravity.CENTER);
             imgScanBtn.setPadding(0,12,0,12); imgScanBtn.setBackground(ui.box(CARD,6,ASH,2));
             LinearLayout.LayoutParams isbl=new LinearLayout.LayoutParams(-1,-2); isbl.setMargins(0,0,0,6); imgScanBtn.setLayoutParams(isbl);
@@ -3299,30 +3306,30 @@ private boolean lastTapOk;
                     Intent i=new Intent(OverlayService.this, ImageScanActivity.class);
                     i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                     startActivity(i);
-                }catch(Exception e){ Toast.makeText(OverlayService.this,"could not open picker: "+e.getMessage(),Toast.LENGTH_LONG).show(); }
+                }catch(Exception e){ Toast.makeText(OverlayService.this,Loc.t("could not open picker: ","선택기를 열 수 없음: ")+e.getMessage(),Toast.LENGTH_LONG).show(); }
             }});
             root.addView(imgScanBtn);
 
             TextView imgScanHint=new TextView(this);
-            imgScanHint.setText("DEV: pick a saved TFT screenshot and run the full scan on it — OCR readout + detected unit dots over the image. Tap the version label 7x again to hide dev tools.");
+            imgScanHint.setText(Loc.t("DEV: pick a saved TFT screenshot and run the full scan on it — OCR readout + detected unit dots over the image. Tap the version label 7x again to hide dev tools.", "개발용: 저장한 TFT 스크린샷을 골라 전체 스캔을 돌립니다 — OCR 판독 + 감지된 유닛 점 표시. 버전 표시를 7번 다시 탭하면 개발 도구를 숨깁니다."));
             imgScanHint.setTextColor(ASH); imgScanHint.setTextSize(10); imgScanHint.setPadding(2,0,0,10);
             root.addView(imgScanHint);
 
             // DIAGNOSTICS — copyable build/device/state dump for debugging
             LinearLayout diagRow=new LinearLayout(this); diagRow.setOrientation(LinearLayout.HORIZONTAL);
             diagRow.setGravity(Gravity.CENTER_VERTICAL);
-            TextView diagHdr=new TextView(this); diagHdr.setText("◇ DIAGNOSTICS");
+            TextView diagHdr=new TextView(this); diagHdr.setText(Loc.t("◇ DIAGNOSTICS", "◇ 진단 정보"));
             diagHdr.setTextColor(GOLD); diagHdr.setTextSize(11); diagHdr.setTypeface(null,android.graphics.Typeface.BOLD);
             diagHdr.setLetterSpacing(0.1f); diagHdr.setPadding(2,0,0,0);
             diagRow.addView(diagHdr, new LinearLayout.LayoutParams(0,-2,1f));
-            TextView copyDiag=new TextView(this); copyDiag.setText("⎘ copy");
+            TextView copyDiag=new TextView(this); copyDiag.setText(Loc.t("⎘ copy", "⎘ 복사"));
             copyDiag.setTextColor(ASH); copyDiag.setTextSize(10); copyDiag.setGravity(Gravity.CENTER);
             copyDiag.setBackground(ui.box(CARD,5,EDGE,1)); copyDiag.setPadding(18,7,18,7);
             ui.pressFeedback(copyDiag);
             copyDiag.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){
                 android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(android.content.Context.CLIPBOARD_SERVICE);
                 cm.setPrimaryClip(android.content.ClipData.newPlainText("tft-diagnostics",devDiagnostics()));
-                Toast.makeText(OverlayService.this,"Diagnostics copied",Toast.LENGTH_SHORT).show();
+                Toast.makeText(OverlayService.this,Loc.t("Diagnostics copied","진단 정보 복사됨"),Toast.LENGTH_SHORT).show();
             }});
             diagRow.addView(copyDiag);
             LinearLayout.LayoutParams drp=new LinearLayout.LayoutParams(-1,-2); drp.setMargins(0,4,0,4); diagRow.setLayoutParams(drp);
@@ -3337,14 +3344,14 @@ private boolean lastTapOk;
             root.addView(diagBox);
         }
 
-        TextView tapCalBtn=new TextView(this); tapCalBtn.setText("TAP TO CALIBRATE (manual)");
+        TextView tapCalBtn=new TextView(this); tapCalBtn.setText(Loc.t("TAP TO CALIBRATE (manual)", "탭해서 캘리브레이션 (수동)"));
         tapCalBtn.setTextColor(BONE); tapCalBtn.setTextSize(13); tapCalBtn.setGravity(Gravity.CENTER);
         tapCalBtn.setPadding(0,12,0,12); tapCalBtn.setBackground(ui.box(BLOOD,6,BLOODL,2));
         LinearLayout.LayoutParams tcbl=new LinearLayout.LayoutParams(-1,-2); tcbl.setMargins(0,0,0,12); tapCalBtn.setLayoutParams(tcbl);
         tapCalBtn.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){ startTapCalibration(); }});
         root.addView(tapCalBtn);
 
-        TextView adjGridBtn=new TextView(this); adjGridBtn.setText("ADJUST GRID (drag the dots)");
+        TextView adjGridBtn=new TextView(this); adjGridBtn.setText(Loc.t("ADJUST GRID (drag the dots)", "그리드 조정 (점 드래그)"));
         adjGridBtn.setTextColor(BONE); adjGridBtn.setTextSize(13); adjGridBtn.setGravity(Gravity.CENTER);
         adjGridBtn.setPadding(0,12,0,12); adjGridBtn.setBackground(ui.box(CARD,6,GOLD,2));
         LinearLayout.LayoutParams agbl=new LinearLayout.LayoutParams(-1,-2); agbl.setMargins(0,0,0,4); adjGridBtn.setLayoutParams(agbl);
@@ -3352,13 +3359,13 @@ private boolean lastTapOk;
         root.addView(adjGridBtn);
 
         TextView adjHint=new TextView(this);
-        adjHint.setText("Shows every scan dot live over the game. Drag the gold rings until the dots sit on your units, then tap SAVE. The most precise way to calibrate.");
+        adjHint.setText(Loc.t("Shows every scan dot live over the game. Drag the gold rings until the dots sit on your units, then tap SAVE. The most precise way to calibrate.", "게임 위에 모든 스캔 점을 실시간으로 표시합니다. 금색 고리를 끌어 점을 유닛 위에 맞춘 뒤 저장하세요. 가장 정밀한 보정 방법입니다."));
         adjHint.setTextColor(ASH); adjHint.setTextSize(10); adjHint.setPadding(2,0,0,12);
         root.addView(adjHint);
 
         // grid nudge: shift the whole saved grid a few pixels per tap with a live
         // dot preview — for when everything is aligned but sits a hair off
-        TextView ngLbl=new TextView(this); ngLbl.setText("GRID NUDGE");
+        TextView ngLbl=new TextView(this); ngLbl.setText(Loc.t("GRID NUDGE", "그리드 미세 조정"));
         ngLbl.setTextColor(ASH); ngLbl.setTextSize(10); ngLbl.setLetterSpacing(0.08f); ngLbl.setPadding(2,0,0,2);
         root.addView(ngLbl);
         LinearLayout ngRow=new LinearLayout(this); ngRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -3376,11 +3383,11 @@ private boolean lastTapOk;
         }
         root.addView(ngRow);
         TextView ngHint=new TextView(this);
-        ngHint.setText("shifts the whole grid ~6px per tap and previews the dots \u2014 saved exactly");
+        ngHint.setText(Loc.t("shifts the whole grid ~6px per tap and previews the dots \u2014 saved exactly", "탭마다 그리드 전체를 ~6px 이동하고 점을 미리 보여줍니다 \u2014 그대로 저장됨"));
         ngHint.setTextColor(DIM); ngHint.setTextSize(10); ngHint.setPadding(2,0,0,12);
         root.addView(ngHint);
 
-        String[] calLabels={"Board top row","Board bottom row","Board left edge","Board right edge","Bench row","Bench L/R shift"};
+        String[] calLabels=Loc.ko()?new String[]{"보드 위쪽 행","보드 아래쪽 행","보드 왼쪽 끝","보드 오른쪽 끝","벤치 행","벤치 좌우 이동"}:new String[]{"Board top row","Board bottom row","Board left edge","Board right edge","Bench row","Bench L/R shift"};
         final TextView[] calValTvs=new TextView[6];
         for(int ci=0;ci<6;ci++){
             final int cii=ci;
@@ -3417,14 +3424,14 @@ private boolean lastTapOk;
         LinearLayout calBtnRow=new LinearLayout(this); calBtnRow.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams cbrp=new LinearLayout.LayoutParams(-1,-2); cbrp.setMargins(0,10,0,4); calBtnRow.setLayoutParams(cbrp);
 
-        TextView showDots=new TextView(this); showDots.setText("SHOW DOTS");
+        TextView showDots=new TextView(this); showDots.setText(Loc.t("SHOW DOTS", "점 표시"));
         showDots.setTextColor(BONE); showDots.setTextSize(12); showDots.setGravity(Gravity.CENTER);
         showDots.setPadding(0,10,0,10); showDots.setBackground(ui.box(CARD,6,EDGE,2));
         LinearLayout.LayoutParams sdlp=new LinearLayout.LayoutParams(0,-2,1f); sdlp.setMargins(0,0,4,0); showDots.setLayoutParams(sdlp);
         showDots.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){ closePanel(); showProbeDots(); }});
         calBtnRow.addView(showDots);
 
-        TextView alignRep=new TextView(this); alignRep.setText("SAVE ALIGNMENT REPORT");
+        TextView alignRep=new TextView(this); alignRep.setText(Loc.t("SAVE ALIGNMENT REPORT", "정렬 리포트 저장"));
         alignRep.setTextColor(BONE); alignRep.setTextSize(12); alignRep.setGravity(Gravity.CENTER);
         alignRep.setPadding(0,11,0,11); alignRep.setBackground(ui.box(CARD,6,GOLD,1));
         LinearLayout.LayoutParams arl=new LinearLayout.LayoutParams(-1,-2); arl.setMargins(0,4,0,2); alignRep.setLayoutParams(arl);
@@ -3436,10 +3443,10 @@ private boolean lastTapOk;
         }});
         ui.pressFeedback(alignRep); root.addView(alignRep);
         TextView arHint=new TextView(this);
-        arHint.setText("saves a screenshot with the grid, the detected units and their pixel offsets drawn on it — the ground truth for fixing any misalignment");
+        arHint.setText(Loc.t("saves a screenshot with the grid, the detected units and their pixel offsets drawn on it — the ground truth for fixing any misalignment", "그리드·감지된 유닛·픽셀 오프셋을 그린 스크린샷을 저장합니다 — 어긋남을 고칠 때 기준이 됩니다"));
         arHint.setTextColor(DIM); arHint.setTextSize(10); arHint.setPadding(2,0,2,10); root.addView(arHint);
 
-        TextView resetCal=new TextView(this); resetCal.setText("RESET");
+        TextView resetCal=new TextView(this); resetCal.setText(Loc.t("RESET", "초기화"));
         resetCal.setTextColor(BONE); resetCal.setTextSize(12); resetCal.setGravity(Gravity.CENTER);
         resetCal.setPadding(0,10,0,10); resetCal.setBackground(ui.box(0xFF1A0C0E,6,BLOOD,1));
         resetCal.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1f));
@@ -3451,14 +3458,14 @@ private boolean lastTapOk;
         root.addView(calBtnRow);
 
         TextView calHint=new TextView(this);
-        calHint.setText("Red = board probes  ·  Blue = bench  ·  dots vanish after 5s");
+        calHint.setText(Loc.t("Red = board probes  ·  Blue = bench  ·  dots vanish after 5s", "빨강 = 보드 지점  ·  파랑 = 벤치  ·  점은 5초 후 사라짐"));
         calHint.setTextColor(DIM); calHint.setTextSize(10); calHint.setPadding(2,2,0,0);
         root.addView(calHint);
 
         // Smart Scan dot height: a vertical nudge for when the detected dots sit
         // uniformly above or below the units. ▼ moves them down, ▲ up; each tap
         // re-previews live with SHOW DOTS so you can dial it onto your champs.
-        TextView nudgeHdr=new TextView(this); nudgeHdr.setText("◇ SMART SCAN DOT HEIGHT");
+        TextView nudgeHdr=new TextView(this); nudgeHdr.setText(Loc.t("◇ SMART SCAN DOT HEIGHT", "◇ 스마트 스캔 점 높이"));
         nudgeHdr.setTextColor(GOLD); nudgeHdr.setTextSize(11); nudgeHdr.setTypeface(null,android.graphics.Typeface.BOLD);
         nudgeHdr.setLetterSpacing(0.1f);
         LinearLayout.LayoutParams nhl=new LinearLayout.LayoutParams(-1,-2); nhl.setMargins(2,16,0,4); nudgeHdr.setLayoutParams(nhl);
@@ -3467,7 +3474,7 @@ private boolean lastTapOk;
         LinearLayout nudgeRow=new LinearLayout(this); nudgeRow.setOrientation(LinearLayout.HORIZONTAL);
         nudgeRow.setLayoutParams(new LinearLayout.LayoutParams(-1,-2));
 
-        TextView nUp=new TextView(this); nUp.setText("▲ up");
+        TextView nUp=new TextView(this); nUp.setText(Loc.t("▲ up", "▲ 위로"));
         nUp.setTextColor(BONE); nUp.setTextSize(13); nUp.setGravity(Gravity.CENTER);
         nUp.setPadding(0,12,0,12); nUp.setBackground(ui.box(CARD,6,EDGE,2));
         LinearLayout.LayoutParams nul=new LinearLayout.LayoutParams(0,-2,1f); nul.setMargins(0,0,4,0); nUp.setLayoutParams(nul);
@@ -3478,7 +3485,7 @@ private boolean lastTapOk;
         nVal.setTypeface(null,android.graphics.Typeface.BOLD); nVal.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams nvl=new LinearLayout.LayoutParams(0,-2,0.8f); nVal.setLayoutParams(nvl);
 
-        TextView nDown=new TextView(this); nDown.setText("▼ down");
+        TextView nDown=new TextView(this); nDown.setText(Loc.t("▼ down", "▼ 아래로"));
         nDown.setTextColor(BONE); nDown.setTextSize(13); nDown.setGravity(Gravity.CENTER);
         nDown.setPadding(0,12,0,12); nDown.setBackground(ui.box(CARD,6,EDGE,2));
         LinearLayout.LayoutParams ndl=new LinearLayout.LayoutParams(0,-2,1f); ndl.setMargins(4,0,0,0); nDown.setLayoutParams(ndl);
@@ -3493,7 +3500,7 @@ private boolean lastTapOk;
         root.addView(nudgeRow);
 
         TextView nudgeHint=new TextView(this);
-        nudgeHint.setText("If the red dots sit above or below your units, nudge until they land on the champ bodies. Each tap previews the dots live.");
+        nudgeHint.setText(Loc.t("If the red dots sit above or below your units, nudge until they land on the champ bodies. Each tap previews the dots live.", "빨간 점이 유닛 위나 아래에 있으면 챔피언 몸체에 올 때까지 조정하세요. 탭할 때마다 실시간으로 미리 보여줍니다."));
         nudgeHint.setTextColor(DIM); nudgeHint.setTextSize(10); nudgeHint.setPadding(2,2,0,0);
         root.addView(nudgeHint);
 
@@ -3513,7 +3520,7 @@ private boolean lastTapOk;
         android.util.DisplayMetrics dm=new android.util.DisplayMetrics();
         wm.getDefaultDisplay().getRealMetrics(dm);
         int W=dm.widthPixels, H=dm.heightPixels;
-        if(W<=H){ Toast.makeText(this,"Rotate to landscape first",Toast.LENGTH_LONG).show(); return; }
+        if(W<=H){ Toast.makeText(this,Loc.t("Rotate to landscape first","먼저 가로 방향으로 돌려 주세요"),Toast.LENGTH_LONG).show(); return; }
         closePanel();
         applyStandardGrid(W,H,"user tap");
     }
@@ -3547,7 +3554,7 @@ private boolean lastTapOk;
         android.util.DisplayMetrics dm=new android.util.DisplayMetrics();
         wm.getDefaultDisplay().getRealMetrics(dm);
         int W=dm.widthPixels, H=dm.heightPixels;
-        if(W<=H){ Toast.makeText(this,"Rotate to landscape first",Toast.LENGTH_SHORT).show(); return; }
+        if(W<=H){ Toast.makeText(this,Loc.t("Rotate to landscape first","먼저 가로 방향으로 돌려 주세요"),Toast.LENGTH_SHORT).show(); return; }
         if(!pool.hasLandscapeGridCal()){
             float[] a=HexGrid.standardAnchors(W,H);
             pool.setLandscapeGridF(a[2]*100f/H, a[5]*100f/H,
@@ -3980,7 +3987,7 @@ private boolean lastTapOk;
                                 pool.setBenchLeftPct(Math.round(wBenchL));
                                 pool.setBenchRightPct(Math.round(wBenchR));
                             }
-                            Toast.makeText(OverlayService.this,"Grid saved",Toast.LENGTH_SHORT).show();
+                            Toast.makeText(OverlayService.this,Loc.t("Grid saved","그리드 저장됨"),Toast.LENGTH_SHORT).show();
                         }
                         hideGridAdjustView();
                         mode=4; showPanel();
@@ -4160,7 +4167,7 @@ private boolean lastTapOk;
             final String msg="Alignment report saved: "+where;
             addScanLog(msg);
             new android.os.Handler(android.os.Looper.getMainLooper()).post(()->
-                Toast.makeText(this,msg+" — send this image",Toast.LENGTH_LONG).show());
+                Toast.makeText(this,Loc.t(msg+" — send this image", msg+" — 이 이미지를 보내 주세요"),Toast.LENGTH_LONG).show());
         }catch(Exception e){ addScanLog("ERR align save: "+e.getMessage()); }
         bmp.recycle();
     }
@@ -4513,7 +4520,7 @@ private boolean lastTapOk;
                 @Override public void onFailure(int errorCode){
                     addScanLog("ERR screenshot failed: "+errorCode);
                     lastScanStatus="✗ screenshot failed ("+errorCode+")";
-                    android.widget.Toast.makeText(OverlayService.this,"✗ screenshot failed",android.widget.Toast.LENGTH_SHORT).show();
+                    android.widget.Toast.makeText(OverlayService.this,Loc.t("✗ screenshot failed","✗ 스크린샷 실패"),android.widget.Toast.LENGTH_SHORT).show();
                     mode=4; showPanel();
                 }
             });
@@ -4557,7 +4564,7 @@ private boolean lastTapOk;
     // flow would make both fight over taps and read each other's popups.
     private boolean scanBusy(){
         if(!(autoScanPending||huntMode)) return false;
-        Toast.makeText(this,"Scan already running",Toast.LENGTH_SHORT).show();
+        Toast.makeText(this,Loc.t("Scan already running","이미 스캔이 실행 중입니다"),Toast.LENGTH_SHORT).show();
         return true;
     }
 
@@ -4584,7 +4591,7 @@ private boolean lastTapOk;
         autoScanStartMs=android.os.SystemClock.uptimeMillis();
         closePanel();
         teardownStrayOverlays();
-        showStopButton("✦ STOP SCAN");
+        showStopButton(Loc.t("✦ STOP SCAN","✦ 스캔 중지"));
         if(btnLabel!=null) btnLabel.setText("...");
         addScanLog("auto-tap: starting, getting screen size");
         final TFTAccessibilityService svc=TFTAccessibilityService.instance;
@@ -5494,7 +5501,7 @@ private boolean lastTapOk;
         hideStopButton();
         teardownStrayOverlays();
         setOverlaysTouchable(true);
-        if(btnLabel!=null) btnLabel.setText("SCRY");
+        if(btnLabel!=null) btnLabel.setText(Loc.t("SCRY","스캔"));
         // one self-scry commits everything: gold, level, XP, stage (champs
         // were committed per probe as they were identified)
         fastScan.applyScanGold(autoScanGold);
@@ -5709,7 +5716,7 @@ private boolean lastTapOk;
             return;
         }
         if(pool.getHunt().isEmpty()){
-            Toast.makeText(this,"Mark a champion first — hold its name in the GRIMOIRE",Toast.LENGTH_LONG).show();
+            Toast.makeText(this,Loc.t("Mark a champion first — hold its name in the GRIMOIRE","먼저 챔피언을 표시하세요 — 마법서에서 이름을 길게 누르세요"),Toast.LENGTH_LONG).show();
             return;
         }
         if(!pool.getHuntWarned()){ showHuntWarning(); return; }
@@ -5732,14 +5739,17 @@ private boolean lastTapOk;
     private void showHuntWarning(){
         android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(
                 new android.view.ContextThemeWrapper(this, android.R.style.Theme_DeviceDefault_Dialog_Alert))
-            .setTitle("Auto-buy may break Riot's rules")
-            .setMessage("THE HUNT taps the shop for you. Riot's third-party policy lists "
+            .setTitle(Loc.t("Auto-buy may break Riot's rules", "자동 구매는 라이엇 규정에 위배될 수 있습니다"))
+            .setMessage(Loc.t("THE HUNT taps the shop for you. Riot's third-party policy lists "
                     +"\"taking actions on your behalf (botting or scripting)\" and automation programs "
                     +"as things it can act on, including account suspension. Riot has not approved "
-                    +"this app. Use it at your own risk, or only mark champions and tap them yourself.")
-            .setPositiveButton("I understand, start", new android.content.DialogInterface.OnClickListener(){
+                    +"this app. Use it at your own risk, or only mark champions and tap them yourself.",
+                    "사냥은 상점을 대신 탭합니다. 라이엇 제3자 정책은 ‘대신 행동하기(봇·스크립트)’와 자동화 프로그램을 "
+                    +"제재 대상(계정 정지 포함)으로 명시합니다. 라이엇은 이 앱을 승인하지 않았습니다. "
+                    +"본인 책임으로 사용하거나, 챔피언만 표시하고 직접 탭하세요."))
+            .setPositiveButton(Loc.t("I understand, start", "이해했습니다, 시작"), new android.content.DialogInterface.OnClickListener(){
                 public void onClick(android.content.DialogInterface d, int w){ pool.setHuntWarned(true); startHuntMode(); }})
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(Loc.t("Cancel", "취소"), null)
             .create();
         dlg.getWindow().setType(wtype());   // a service has no activity window to attach to
         dlg.show();
@@ -5776,11 +5786,13 @@ private boolean lastTapOk;
         }
         addScanLog("hunt: started (runs until stopped), marks="+pool.getHunt()
                 +(huntFast?" (fast capture, OCR-paced)":" (1/sec fallback)"));
-        Toast.makeText(this,"⛧ The hunt begins"+(huntFast?" — swift eyes":"")
-                +" — reroll freely, marked champs are bought for you. Tap STOP to end.",Toast.LENGTH_LONG).show();
+        Toast.makeText(this,Loc.t("⛧ The hunt begins"+(huntFast?" — swift eyes":"")
+                +" — reroll freely, marked champs are bought for you. Tap STOP to end.",
+                "⛧ 사냥 시작"+(huntFast?" — 빠른 감지":"")
+                +" — 마음껏 리롤하세요, 표시한 챔피언은 자동 구매됩니다. 끝내려면 STOP 탭."),Toast.LENGTH_LONG).show();
 
-        if(btnLabel!=null) btnLabel.setText("HUNT");
-        showStopButton("✦ STOP HUNT");
+        if(btnLabel!=null) btnLabel.setText(Loc.t("HUNT", "사냥"));
+        showStopButton(Loc.t("✦ STOP HUNT", "✦ 사냥 중지"));
 
         if(huntFast){
             huntPollRunnable=new Runnable(){ public void run(){
@@ -5885,7 +5897,7 @@ private boolean lastTapOk;
         if(s==null) return;
         new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable(){ public void run(){
             if(s.huntMode){
-                Toast.makeText(s,"Hunt stopped — TFT left the screen",Toast.LENGTH_LONG).show();
+                Toast.makeText(s,Loc.t("Hunt stopped — TFT left the screen","사냥 중지됨 — TFT가 화면에서 벗어났습니다"),Toast.LENGTH_LONG).show();
                 s.stopHuntMode(false);
             }
         }});
@@ -5899,7 +5911,7 @@ private boolean lastTapOk;
         releaseHuntCapture();
         hideStopButton();
         teardownStrayOverlays();
-        if(btnLabel!=null) btnLabel.setText("SCRY");
+        if(btnLabel!=null) btnLabel.setText(Loc.t("SCRY","스캔"));
         buzzDone();
         addScanLog("hunt: stopped, bought "+huntBuys.size()+" "+huntBuys);
         refreshHud();
@@ -5962,7 +5974,7 @@ private boolean lastTapOk;
                 addScanLog("hunt: shop lost — searching both bands again");
             }
             if(now-huntLastShopMs>HUNT_IDLE_MS){
-                Toast.makeText(this,"Hunt stopped — no shop seen for a minute",Toast.LENGTH_LONG).show();
+                Toast.makeText(this,Loc.t("Hunt stopped — no shop seen for a minute","사냥 중지됨 — 1분째 상점이 보이지 않습니다"),Toast.LENGTH_LONG).show();
                 stopHuntMode();
                 return;
             }
@@ -6049,7 +6061,7 @@ private boolean lastTapOk;
                 if(btnLabel!=null){
                     btnLabel.setText("+"+name.split(" ")[0]);
                     boardHandler.postDelayed(new Runnable(){ public void run(){
-                        if(huntMode&&btnLabel!=null) btnLabel.setText("HUNT");
+                        if(huntMode&&btnLabel!=null) btnLabel.setText(Loc.t("HUNT","사냥"));
                     }},1200);
                 }
             }
