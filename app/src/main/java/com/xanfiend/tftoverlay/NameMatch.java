@@ -57,6 +57,35 @@ public final class NameMatch {
         return 2;
     }
 
+    /* Hangul syllable (U+AC00-U+D7A3) present? */
+    public static boolean containsHangul(String s) {
+        if (s == null) return false;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c >= '\uAC00' && c <= '\uD7A3') return true;
+        }
+        return false;
+    }
+
+    /* Korean alias matching for an OCR string and a Korean roster name, both
+     * already normalized with norm(). 1-2 syllable Hangul names are exact-only
+     * (조이·애니·케인·진·쉔 would false-positive on a single OCR slip); 3-4
+     * syllables likewise allow only exact or OCR-wraps-the-name containment;
+     * longer names use the same length-scaled tolerance as English names. */
+    public static boolean matchHangulAlias(String ocrNorm, String aliasNorm) {
+        if (ocrNorm == null || aliasNorm == null || ocrNorm.isEmpty() || aliasNorm.isEmpty()) return false;
+        if (ocrNorm.equals(aliasNorm)) return true;
+        if (!containsHangul(aliasNorm) || !containsHangul(ocrNorm)) return false;
+        if (aliasNorm.length() <= 2) return false;   // exact only for <= 2 syllables
+        if (ocrNorm.length() < 3) return false;
+        if (ocrNorm.contains(aliasNorm)) return true; // OCR block wraps extra text/digits
+        int tol = tolerance(aliasNorm.length());
+        if (tol <= 0) return false;                  // 3-4 syllables: exact/contains only
+        if (aliasNorm.contains(ocrNorm) && ocrNorm.length() * 10 >= aliasNorm.length() * 8) return true;
+        return Math.abs(ocrNorm.length() - aliasNorm.length()) <= tol
+                && editDistance(ocrNorm, aliasNorm) <= tol;
+    }
+
     /* Best champion match for an OCR string among candidates, or null when none
      * is within tolerance or the winner is ambiguous (tied with a runner-up).
      * Matching is on normalized forms; exact and high-overlap containment rank
@@ -79,7 +108,12 @@ public final class NameMatch {
      * for candidates whose length difference alone exceeds tolerance. */
     public static String bestMatch(String ocr, String[] names, String[] norms) {
         String o = norm(ocr);
-        if (o.length() < 3 || names == null) return null;
+        if (names == null || o.isEmpty()) return null;
+        boolean hangul = containsHangul(o);
+        // Latin names keep the original >=3 gate. Hangul may be 1 syllable
+        // (진, 쉔) or 2 (조이, 애니, 케인) — those reach the loop but match on
+        // an EXACT normalized equality only (the o.length() <= 2 branch below).
+        if (o.length() < 3 && !(hangul && o.length() <= 2)) return null;
         String best = null;
         int bestD = Integer.MAX_VALUE, secondD = Integer.MAX_VALUE;
         for (int i = 0; i < names.length; i++) {
@@ -89,6 +123,8 @@ public final class NameMatch {
             int d;
             if (o.equals(t)) {
                 d = 0;
+            } else if (o.length() <= 2) {
+                continue;   // 1-2 char Hangul: exact only, never fuzzy/containment
             } else if (t.length() >= 6 && (t.contains(o) || o.contains(t))
                     && Math.min(o.length(), t.length()) * 10 >= Math.max(o.length(), t.length()) * 8) {
                 d = 1;

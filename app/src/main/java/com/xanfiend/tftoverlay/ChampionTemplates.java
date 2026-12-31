@@ -48,8 +48,21 @@ public class ChampionTemplates {
         return new File(ctx.getFilesDir(), "champion_templates");
     }
 
+    // Filename/key form for a champion template. A known Korean alias resolves
+    // to the canonical English champion first (아칼리 -> Akali -> "akali"), so a
+    // template captured from Korean OCR shares the English template key and never
+    // collides with another champion. Unknown names keep Hangul syllables instead
+    // of collapsing to "", with a hash fallback for punctuation-only input.
+    static String templateKey(String name){
+        String canon = SetData.canonicalChamp(name);
+        String base = canon != null ? canon : name;
+        String key = base == null ? "" : base.toLowerCase().replaceAll("[^a-z0-9\uAC00-\uD7A3]", "");
+        if(key.isEmpty()) key = "u" + Integer.toHexString(String.valueOf(name).hashCode());
+        return key;
+    }
+
     private static String filename(String name){
-        return "tpl_" + name.toLowerCase().replaceAll("[^a-z0-9]", "") + ".png";
+        return "tpl_" + templateKey(name) + ".png";
     }
 
     // ---- load all saved templates from disk ----
@@ -100,7 +113,7 @@ public class ChampionTemplates {
     private static String findChampName(String lowerKey){
         for(String[] tier : SetData.CHAMPS)
             for(String c : tier)
-                if(c.toLowerCase().replaceAll("[^a-z0-9]","").equals(lowerKey)) return c;
+                if(templateKey(c).equals(lowerKey)) return c;
         return null;
     }
 
@@ -127,7 +140,7 @@ public class ChampionTemplates {
             Bitmap scaled = Bitmap.createScaledBitmap(crop, SCALE, SCALE, true);
             File d = dir(ctx);
             if(!d.exists()) d.mkdirs();
-            String fn = "btpl_" + champName.toLowerCase().replaceAll("[^a-z0-9]", "") + ".png";
+            String fn = "btpl_" + templateKey(champName) + ".png";
             File out = new File(d, fn);
             FileOutputStream fos = new FileOutputStream(out);
             scaled.compress(Bitmap.CompressFormat.PNG, 100, fos);

@@ -18,7 +18,7 @@ def good(mut, why):
     assert g.validate(d) == [], "should accept: %s -> %s" % (why, g.validate(d))
 
 # the app accepts 6-8 tier rows when size has the same length
-good(lambda d: (d["champs"].append(["X"]), d["size"].append(5)), "7 rows with matching size")
+good(lambda d: (d["champs"].append(["X"]), d["size"].append(5), d["koChamps"].append(["한"])), "7 rows with matching size")
 bad(lambda d: d["champs"].append(["X"]), "7 rows but size stays 6 long")
 bad(lambda d: d["size"].__setitem__(3, 0), "zero pool size")
 bad(lambda d: d["size"].__setitem__(3, True), "bool is not a size")
@@ -98,4 +98,33 @@ bad(lambda d: (d.__setitem__("koChamps", copy.deepcopy(ko_tbl)), d["koChamps"][1
     "koChamps empty name")
 bad(lambda d: (d.__setitem__("koChamps", copy.deepcopy(ko_tbl)), d["koChamps"][1].__setitem__(0, 5)),
     "koChamps non-string name")
+
+# ---- Set 18 playable filter: traitless PvE/summon mini units are dropped ----
+mini = [
+    {"apiName": "DA_18_CrimsonRaptor_Mini", "name": "Tiny Beak", "cost": 1, "traits": []},
+    {"apiName": "DA_18_AzirSoldier", "name": "Azir", "cost": 1, "traits": []},
+    {"apiName": "DA_18_Azir", "name": "Azir", "cost": 3, "traits": ["Blackthorn"]},
+    {"apiName": "DA_18_Akali_AD", "name": "Akali", "cost": 1, "traits": ["Inferno"]},
+]
+mt = g.build_tiers(mini)
+assert mt[1] == ["Akali"], mt                 # Tiny Beak / Azir summon excluded
+assert mt[3] == ["Azir"], mt                  # real Azir (cost 3) kept
+assert all("Tiny Beak" not in row for row in mt)
+
+# ---- preserve_spelling keeps existing key casing (Leblanc/Khazix/Kogmaw) ----
+prev = [[], ["Akali"], ["Leblanc"], ["Khazix", "Kogmaw"], [], []]
+fresh = [[], ["Akali"], ["LeBlanc"], ["KhaZix", "KogMaw"], [], []]
+assert g.preserve_spelling(fresh, prev) == prev
+assert g.preserve_spelling([[], ["NewChamp"], ["LeBlanc"], ["KogMaw"], [], []], prev)[1] == ["NewChamp"]
+assert g.preserve_spelling([[], ["NewChamp"], ["LeBlanc"], ["KogMaw"], [], []], prev)[2] == ["Leblanc"]
+
+# ---- committed data/setdata.json carries a complete parallel koChamps table ----
+assert "koChamps" in base
+assert [len(r) for r in base["koChamps"]] == [len(r) for r in base["champs"]]
+assert sum(len(r) for r in base["koChamps"]) == 65
+pairs = {en: ko for er, kr in zip(base["champs"], base["koChamps"]) for en, ko in zip(er, kr)}
+assert pairs["Akali"] == "아칼리" and pairs["RekSai"] == "렉사이", pairs
+assert pairs["Shen"] == "쉔" and pairs["Vi"] == "바이", pairs
+assert pairs["Aphelios"] == "아펠리오스" and pairs["Gnar"] == "나르", pairs
+assert all(k.strip() for k in pairs.values())
 print("gen_setdata validator OK")

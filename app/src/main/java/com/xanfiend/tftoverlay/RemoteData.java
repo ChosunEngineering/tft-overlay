@@ -34,7 +34,7 @@ public final class RemoteData {
 
     private static final String TAG = "TFTScryer";
     private static final String URL =
-            "https://raw.githubusercontent.com/RvxDevLV/tft-overlay/main/data/setdata.json";
+            "https://raw.githubusercontent.com/ChosunEngineering/tft-overlay/main/data/setdata.json";
     private static final String CACHE = "setdata-cache.json";
 
     private RemoteData(){}
@@ -138,19 +138,82 @@ public final class RemoteData {
             }
         }
 
+        // Optional Korean roster ("koChamps"): same shape as champs, index-for-index
+        // Korean name per English champion. It is a lookup aid only — a malformed
+        // or absent table must never cost users the valid main set. When the
+        // payload has none, keep the previous/bundled table only if it still
+        // parallels the new roster; otherwise clear it (English-only matching).
+        String[][] kcc = null;
+        JSONArray kc = o.optJSONArray("koChamps");
+        if(kc != null){
+            try{
+                if(validKoJson(kc, cc)) kcc = tiers(kc);
+                else Log.w(TAG, "koChamps ignored: shape mismatch");
+            }catch(Exception e){
+                Log.w(TAG, "koChamps ignored: " + e.getMessage());
+            }
+        }
         // the SetData statics outlive the service: restore the standard roster
         // first so a restart while in EVENT mode can't leave the two out of sync
         SetData.applyEventRoster(false);
+        // after the event roster (if any) is unwound, the standard KO_CHAMPS is back
+        if(kcc == null && parallelKo(SetData.KO_CHAMPS, cc) && sameRoster(SetData.CHAMPS, cc))
+            kcc = SetData.KO_CHAMPS;
         SetData.SET_NAME = setName;
         SetData.PATCH    = patch;
         SetData.SIZE     = sz;
         SetData.CHAMPS   = cc;
+        SetData.KO_CHAMPS = kcc;
         if(g != null) SetData.GODS = g;
         SetData.EVENT_NAME = evName; SetData.EVENT_SIZE = evSize;
         SetData.EVENT_CHAMPS = evChamps; SetData.EVENT_GODS = evGods;
 
         Pool.invalidateData();   // rebuild every roster-derived cache against the new list
         ScreenScanner.invalidateRosterCaches();
+        return true;
+    }
+
+    /** koChamps is only usable when it mirrors champs exactly: same rows, same
+     *  length per row, every entry a non-empty string. */
+    static boolean validKoShape(String[][] ko, String[][] champs){
+        if(ko == null || champs == null || ko.length != champs.length) return false;
+        for(int i = 0; i < champs.length; i++){
+            if(ko[i] == null || champs[i] == null || ko[i].length != champs[i].length) return false;
+            for(String n : ko[i]) if(n == null || n.trim().isEmpty()) return false;
+        }
+        return true;
+    }
+
+    private static boolean parallelKo(String[][] ko, String[][] champs){
+        return validKoShape(ko, champs);
+    }
+
+    /** True when both rosters name the same champions in the same tiers — the
+     *  only case in which a previous Korean table can be carried over onto a
+     *  payload that omits koChamps. */
+    static boolean sameRoster(String[][] a, String[][] b){
+        if(a == null || b == null || a.length != b.length) return false;
+        for(int i = 0; i < a.length; i++){
+            if(a[i] == null || b[i] == null || a[i].length != b[i].length) return false;
+            for(int j = 0; j < a[i].length; j++)
+                if(!String.valueOf(a[i][j]).equals(String.valueOf(b[i][j]))) return false;
+        }
+        return true;
+    }
+
+    /** Raw-JSON guard for the optional koChamps table: same rows and row
+     *  lengths as champs, every entry a non-blank JSON string (JSONObject.NULL
+     *  and numbers are rejected instead of being stringified). */
+    static boolean validKoJson(JSONArray ko, String[][] champs){
+        if(ko == null || champs == null || ko.length() != champs.length) return false;
+        for(int i = 0; i < champs.length; i++){
+            JSONArray row = ko.optJSONArray(i);
+            if(row == null || champs[i] == null || row.length() != champs[i].length) return false;
+            for(int j = 0; j < row.length(); j++){
+                Object v = row.opt(j);
+                if(!(v instanceof String) || ((String) v).trim().isEmpty()) return false;
+            }
+        }
         return true;
     }
 

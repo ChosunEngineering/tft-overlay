@@ -188,8 +188,10 @@ public class ScreenScanner {
                 if (b == null || b.centerX() < popLeft) continue;
                 String raw = block.getText();
                 String rawL = raw.toLowerCase();
+                String rawNorm = norm(raw);
                 for (int t = 0; t < traitNamesArr.length; t++) {
-                    if (!r.popupTraits.contains(traitNamesArr[t]) && fuzzyCached(rawL, traitLower[t], traitSplit[t])) {
+                    if (!r.popupTraits.contains(traitNamesArr[t]) && (fuzzyCached(rawL, traitLower[t], traitSplit[t])
+                            || NameMatch.matchHangulAlias(rawNorm, traitKoNorms[t]))) {
                         r.popupTraits.add(traitNamesArr[t]);
                     }
                 }
@@ -270,7 +272,7 @@ public class ScreenScanner {
             android.graphics.Rect box = block.getBoundingBox();
             if (box == null) continue;
             String btxt = block.getText().trim();
-            String cand = NameMatch.bestMatch(btxt, champNames, champNorms);
+            String cand = NameMatch.bestMatch(btxt, champMatchNames, champMatchNorms);
             if (cand != null && !r.shopChampions.contains(cand)) {
                 r.shopChampions.add(cand);
                 r.shopChampPos.add(new int[]{(int)(box.centerX()*inv), (int)(box.centerY()*inv)});
@@ -544,8 +546,10 @@ public class ScreenScanner {
             // augments: full-screen match (cached lowercase forms — the fuzzy
             // word rule runs per block x per augment, so no per-call allocation)
             String rawLower = raw.toLowerCase();
+            String rawNorm = norm(raw);
             for (int a = 0; a < augNamesArr.length; a++) {
-                if (!r.augments.contains(augNamesArr[a]) && fuzzyCached(rawLower, augLower[a], augSplit[a])) {
+                if (!r.augments.contains(augNamesArr[a]) && (fuzzyCached(rawLower, augLower[a], augSplit[a])
+                        || NameMatch.matchHangulAlias(rawNorm, augKoNorms[a]))) {
                     r.augments.add(augNamesArr[a]);
                     break;
                 }
@@ -553,7 +557,6 @@ public class ScreenScanner {
 
             // shop champions: text in the shop bar zone
             if (cy >= shopTop && cy <= shopBot) {
-                String rawNorm = norm(raw);
                 for (int i = 0; i < champNames.length; i++) {
                     String name = champNames[i];
                     if (!r.shopChampions.contains(name) && matchChampIdx(rawNorm, rawLower, i)) {
@@ -566,7 +569,6 @@ public class ScreenScanner {
 
             // bench champions: text in the bench zone (units waiting below the board)
             if (cy >= benchTop && cy <= benchBot) {
-                String rawNorm = norm(raw);
                 for (int i = 0; i < champNames.length; i++) {
                     String name = champNames[i];
                     if (!r.benchChampions.contains(name) && matchChampIdx(rawNorm, rawLower, i)) {
@@ -590,7 +592,7 @@ public class ScreenScanner {
             boolean inBench = bcy >= benchTop && bcy <= benchBot;
             if (!inShop && !inBench) continue;
             String btxt = block.getText().trim();
-            String cand = NameMatch.bestMatch(btxt, champNames, champNorms);
+            String cand = NameMatch.bestMatch(btxt, champMatchNames, champMatchNorms);
             if (cand == null) continue;
             if (inShop  && !r.shopChampions.contains(cand))  { r.shopChampions.add(cand);  log("shop champ (fuzzy): "  + cand + " from \"" + btxt + "\""); }
             if (inBench && !r.benchChampions.contains(cand)) { r.benchChampions.add(cand); log("bench champ (fuzzy): " + cand + " from \"" + btxt + "\""); }
@@ -697,8 +699,10 @@ public class ScreenScanner {
                 if (cy < popTop || cy > popBot || cx < popLeft) continue;
                 String raw = block.getText();
                 String rawL = raw.toLowerCase();
+                String rawNorm = norm(raw);
                 for (int t = 0; t < traitNamesArr.length; t++) {
-                    if (!r.popupTraits.contains(traitNamesArr[t]) && fuzzyCached(rawL, traitLower[t], traitSplit[t])) {
+                    if (!r.popupTraits.contains(traitNamesArr[t]) && (fuzzyCached(rawL, traitLower[t], traitSplit[t])
+                            || NameMatch.matchHangulAlias(rawNorm, traitKoNorms[t]))) {
                         r.popupTraits.add(traitNamesArr[t]);
                     }
                 }
@@ -717,6 +721,12 @@ public class ScreenScanner {
     private static String[] champNames = null;
     private static String[] champNorms = null;
     private static String[] champWords = null;
+    // Normalized Korean alias per champion (parallel to champNames; null when no
+    // Korean table or when it equals the English norm).
+    private static String[] champKoNorms = null;
+    // Flat candidate arrays for NameMatch.bestMatch: every English name plus its
+    // Korean alias (if any), each entry's result being the canonical English name.
+    private static String[] champMatchNames = null, champMatchNorms = null;
     // Lowercase + token forms for the fuzzy word-overlap rule. fuzzyMatch()
     // lowercases and regex-splits its target on every call — per OCR block per
     // candidate that is thousands of Pattern compiles in one scan. These are the
@@ -725,8 +735,10 @@ public class ScreenScanner {
     private static String[][] champWordSplit = null;
     private static String[] augNamesArr = null, augLower = null;
     private static String[][] augSplit = null;
+    private static String[] augKoNorms = null;
     private static String[] traitNamesArr = null, traitLower = null;
     private static String[][] traitSplit = null;
+    private static String[] traitKoNorms = null;
     private static final java.util.regex.Pattern P_WORD_SEP = java.util.regex.Pattern.compile("[ ']+");
     // Hoisted per-block regexes (String.matches / Pattern.compile in a block loop
     // recompile the pattern for every OCR block).
@@ -747,6 +759,7 @@ public class ScreenScanner {
     static synchronized void invalidateRosterCaches() {
         champNames = null; champNorms = null; champWords = null;
         champWordsLower = null; champWordSplit = null;
+        champKoNorms = null; champMatchNames = null; champMatchNorms = null;
         champListCache = null;
     }
 
@@ -767,25 +780,62 @@ public class ScreenScanner {
         champNorms = norms; champWords = words;
         champWordsLower = wLower; champWordSplit = wSplit;
 
+        // Korean aliases ride alongside the English roster only when KO_CHAMPS
+        // mirrors CHAMPS row-for-row (RemoteData guarantees the shape; a hand-edited
+        // or misfetched roster falls back to English-only matching).
+        String[] koNorms = new String[names.length];
+        String[][] ch = SetData.CHAMPS, ko = SetData.KO_CHAMPS;
+        boolean koShape = ch != null && ko != null && ko.length == ch.length;
+        for (int t = 0; koShape && t < ch.length; t++) {
+            if (ch[t] == null || ko[t] == null || ch[t].length != ko[t].length) koShape = false;
+        }
+        if (koShape) {
+            int idx = 0;
+            for (int t = 0; t < ch.length; t++) {
+                for (int j = 0; j < ch[t].length && idx < names.length; j++, idx++) {
+                    String k = norm(ko[t][j]);
+                    if (!k.isEmpty() && !k.equals(norms[idx])) koNorms[idx] = k;
+                }
+            }
+        }
+        champKoNorms = koNorms;
+
+        int extra = 0;
+        for (String k : koNorms) if (k != null) extra++;
+        String[] mNames = new String[names.length + extra];
+        String[] mNorms = new String[names.length + extra];
+        int mi = 0;
+        for (int i = 0; i < names.length; i++) {
+            mNames[mi] = names[i]; mNorms[mi] = norms[i]; mi++;
+            if (koNorms[i] != null) { mNames[mi] = names[i]; mNorms[mi] = koNorms[i]; mi++; }
+        }
+        champMatchNames = mNames; champMatchNorms = mNorms;
+
         String[] an = new String[AugmentData.AUGMENTS.length];
         String[] al = new String[an.length];
         String[][] as = new String[an.length][];
+        String[] ako = new String[an.length];
         for (int i = 0; i < an.length; i++) {
             an[i] = AugmentData.AUGMENTS[i].name;
             al[i] = an[i].toLowerCase();
             as[i] = P_WORD_SEP.split(al[i]);
+            String k = AugmentData.AUGMENTS[i].ko;
+            if (k != null && !k.trim().isEmpty()) { String kn = norm(k); if (!kn.isEmpty()) ako[i] = kn; }
         }
-        augNamesArr = an; augLower = al; augSplit = as;
+        augNamesArr = an; augLower = al; augSplit = as; augKoNorms = ako;
 
         String[] tn = new String[TraitData.TRAITS.length];
         String[] tl = new String[tn.length];
         String[][] tsp = new String[tn.length][];
+        String[] tko = new String[tn.length];
         for (int i = 0; i < tn.length; i++) {
             tn[i] = TraitData.TRAITS[i][0];
             tl[i] = tn[i].toLowerCase();
             tsp[i] = P_WORD_SEP.split(tl[i]);
+            String k = TraitData.koName(tn[i]);
+            if (k != null && !k.trim().isEmpty()) { String kn = norm(k); if (!kn.isEmpty()) tko[i] = kn; }
         }
-        traitNamesArr = tn; traitLower = tl; traitSplit = tsp;
+        traitNamesArr = tn; traitLower = tl; traitSplit = tsp; traitKoNorms = tko;
 
         champNames = names; // assign last: readers gate on champNames != null
     }
@@ -822,7 +872,7 @@ public class ScreenScanner {
             if (box.centerX() < popLeft) continue;
             if (useCy && (box.centerY() < popTop || box.centerY() > popBot)) continue;
             if (box.height() < minH || box.height() <= bestH) continue;
-            String cand = NameMatch.bestMatch(block.getText().trim(), champNames, champNorms);
+            String cand = NameMatch.bestMatch(block.getText().trim(), champMatchNames, champMatchNorms);
             if (cand != null) { found = cand; bestH = box.height(); }
         }
         return found;
@@ -875,6 +925,12 @@ public class ScreenScanner {
     // per-target form (norm / lowercase words / tokens) comes from the startup
     // caches and the caller lowercases the OCR string once per block.
     private boolean matchChampIdx(String ocrNorm, String ocrLower, int i) {
+        if (matchChampEnglishIdx(ocrNorm, ocrLower, i)) return true;
+        // Korean alias: exact-only for 1-2 syllables, conservative for longer names
+        return NameMatch.matchHangulAlias(ocrNorm, champKoNorms[i]);
+    }
+
+    private boolean matchChampEnglishIdx(String ocrNorm, String ocrLower, int i) {
         String tarNorm = champNorms[i];
         if (tarNorm.length() <= 4) return ocrNorm.equals(tarNorm);
         if (ocrNorm.length() < 4) return false;

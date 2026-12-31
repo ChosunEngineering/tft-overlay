@@ -35,6 +35,51 @@ public class NameMatchTest {
         assertEquals("렉사이", NameMatch.bestMatch("렉 사이", ko));   // space-insensitive
     }
 
+    // ---- 1-2 syllable Hangul: exact match only (no fuzzy hallucinations) ----
+    @Test public void shortHangulNamesMatchExactOnly() {
+        List<String> ko = Arrays.asList("애니", "조이", "케인", "진", "쉔", "아칼리");
+        assertEquals("애니", NameMatch.bestMatch("애니", ko));
+        assertEquals("조이", NameMatch.bestMatch("조이", ko));
+        assertEquals("케인", NameMatch.bestMatch("케인", ko));
+        assertEquals("진", NameMatch.bestMatch("진", ko));       // 1-syllable exact
+        assertEquals("쉔", NameMatch.bestMatch("쉔", ko));       // 1-syllable exact
+        assertEquals("조이", NameMatch.bestMatch("조 이", ko));  // norm strips the space
+        // one-syllable slip on a 2-syllable name must NOT resolve
+        assertNull(NameMatch.bestMatch("에니", ko));
+        assertNull(NameMatch.bestMatch("조잉", ko));
+        assertNull(NameMatch.bestMatch("케닌", ko));
+        assertNull(NameMatch.bestMatch("아칼", ko));            // 2-char truncation of 아칼리
+        assertNull(NameMatch.bestMatch("지", ko));             // unknown 1-syllable
+    }
+
+    @Test public void longerHangulNamesStillAllowScaledTolerance() {
+        List<String> ko = Arrays.asList("아펠리오스", "트리스타나");
+        assertEquals("아펠리오스", NameMatch.bestMatch("아펠리오스", ko));
+        assertEquals("아펠리오스", NameMatch.bestMatch("아펠리오샤", ko)); // len5 tol1
+        assertEquals("트리스타나", NameMatch.bestMatch("트리스타나", ko));
+        assertNull(NameMatch.bestMatch("아펠리우샤", ko));        // 2 edits > tol(5)=1
+        assertNull(NameMatch.bestMatch("아펠리", ko));           // 3/5 < 80% and 2 edits
+    }
+
+    // ---- matchHangulAlias helper (ScreenScanner trait/augment/champ aliases) ----
+    @Test public void hangulAliasMatching() {
+        // 1-2 syllable: exact only
+        assertTrue(NameMatch.matchHangulAlias(NameMatch.norm("조이"), NameMatch.norm("조이")));
+        assertTrue(NameMatch.matchHangulAlias(NameMatch.norm("진"), NameMatch.norm("진")));
+        assertFalse(NameMatch.matchHangulAlias(NameMatch.norm("조잉"), NameMatch.norm("조이")));
+        assertFalse(NameMatch.matchHangulAlias(NameMatch.norm("진수"), NameMatch.norm("진")));
+        // 3-4 syllables: exact or OCR block wraps the name (extra digits/space)
+        assertTrue(NameMatch.matchHangulAlias(NameMatch.norm("사냥꾼"), NameMatch.norm("사냥꾼")));
+        assertTrue(NameMatch.matchHangulAlias(NameMatch.norm("사냥꾼 2"), NameMatch.norm("사냥꾼")));
+        assertFalse(NameMatch.matchHangulAlias(NameMatch.norm("사냥"), NameMatch.norm("사냥꾼")));
+        // 5+ syllables: one edit tolerated
+        assertTrue(NameMatch.matchHangulAlias(NameMatch.norm("아펠리오샤"), NameMatch.norm("아펠리오스")));
+        assertFalse(NameMatch.matchHangulAlias(NameMatch.norm("아펠리우샤"), NameMatch.norm("아펠리오스")));
+        // Latin text never matches a Hangul alias
+        assertFalse(NameMatch.matchHangulAlias(NameMatch.norm("ahri"), NameMatch.norm("아리")));
+        assertFalse(NameMatch.matchHangulAlias(NameMatch.norm("아리"), null));
+    }
+
     // ---- editDistance ----
     @Test public void editDistanceBasics() {
         assertEquals(0, NameMatch.editDistance("jhin", "jhin"));

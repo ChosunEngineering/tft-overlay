@@ -46,4 +46,36 @@ public class SetDataTest {
         assertEquals("a champion must appear in exactly one cost tier",
             all.size(), new HashSet<>(all).size());
     }
+
+    private static int indexOf(int tier, String name){
+        for(int i = 0; i < SetData.CHAMPS[tier].length; i++)
+            if(SetData.CHAMPS[tier][i].equals(name)) return i;
+        return -1;
+    }
+
+    @Test public void koreanRosterParallelsChamps(){
+        assertNotNull("bundled Korean fallback table", SetData.KO_CHAMPS);
+        assertEquals(SetData.CHAMPS.length, SetData.KO_CHAMPS.length);
+        for(int c = 0; c < SetData.CHAMPS.length; c++){
+            assertEquals("cost "+c+" Korean row length", SetData.CHAMPS[c].length, SetData.KO_CHAMPS[c].length);
+            for(String k : SetData.KO_CHAMPS[c]) assertFalse("Korean name must be non-empty", k.trim().isEmpty());
+        }
+        // Korean names matched to the English table through CDragon apiName
+        assertEquals("아칼리", SetData.KO_CHAMPS[1][indexOf(1, "Akali")]);
+        assertEquals("렉사이", SetData.KO_CHAMPS[1][indexOf(1, "RekSai")]);
+        assertEquals("쉔", SetData.KO_CHAMPS[2][indexOf(2, "Shen")]);
+        assertEquals("카시오페아", SetData.KO_CHAMPS[3][indexOf(3, "Cassiopeia")]);
+        assertEquals("아펠리오스", SetData.KO_CHAMPS[4][indexOf(4, "Aphelios")]);
+    }
+
+    @Test public void canonicalChampResolvesEnglishAndKorean(){
+        assertEquals("Akali", SetData.canonicalChamp("Akali"));
+        assertEquals("Akali", SetData.canonicalChamp("아칼리"));
+        assertEquals("RekSai", SetData.canonicalChamp("렉'사이"));
+        assertEquals("Shen", SetData.canonicalChamp("쉔"));
+        assertEquals("Vi", SetData.canonicalChamp("바이"));
+        assertNull(SetData.canonicalChamp("존재하지않는챔프"));
+        assertNull(SetData.canonicalChamp(""));
+        assertNull(SetData.canonicalChamp(null));
+    }
 }

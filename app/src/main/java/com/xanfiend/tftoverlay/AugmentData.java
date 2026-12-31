@@ -33,45 +33,52 @@ public final class AugmentData {
         public final String name;
         public final String tier;
         public final String comps;
+        // Korean client name from CommunityDragon ko_kr.json (matched by apiName
+        // within CDragon's Set 18 augment list), or null when no verified entry
+        // exists. Used only to resolve Korean OCR text back to `name`.
+        public final String ko;
         public AugmentEntry(String name, String tier, String comps) {
-            this.name = name; this.tier = tier; this.comps = comps;
+            this(name, tier, comps, null);
+        }
+        public AugmentEntry(String name, String tier, String comps, String ko) {
+            this.name = name; this.tier = tier; this.comps = comps; this.ko = ko;
         }
     }
 
     public static final AugmentEntry[] AUGMENTS = {
         // --- Prismatic ---
-        new AugmentEntry("Baron's Lair",          "S", "Any comp"),
-        new AugmentEntry("Spreading Roots",        "S", "Elderwood Aphelios / Khazix"),
-        new AugmentEntry("Beast Within",           "S", "Riftbeast Pebbles reroll"),
-        new AugmentEntry("Epic Rolldown",          "S", "Any reroll comp"),
-        new AugmentEntry("Booster Pack+",          "S", "Any comp"),
-        new AugmentEntry("Call To Chaos",          "A", "Any comp"),
-        new AugmentEntry("Pandora's Items 3",      "A", "Any flexible comp"),
-        new AugmentEntry("Sun and Moon",           "A", "Lunar Nidalee"),
+        new AugmentEntry("Baron's Lair",          "S", "Any comp", "남작의 소굴"),                 // DA_BaronsLair
+        new AugmentEntry("Spreading Roots",        "S", "Elderwood Aphelios / Khazix", "뻗어가는 뿌리"), // DA_SpreadingRoots
+        new AugmentEntry("Beast Within",           "S", "Riftbeast Pebbles reroll", "내면의 야수"),   // DA_18_PrimalAugment_Nidalee
+        new AugmentEntry("Epic Rolldown",          "S", "Any reroll comp", "서사적 새로고침"),      // DA_EpicRolldown
+        new AugmentEntry("Booster Pack+",          "S", "Any comp", "부스터 팩+"),                  // DA_BoosterPackPlus
+        new AugmentEntry("Call To Chaos",          "A", "Any comp", "혼돈의 부름"),                   // DA_CallToChaos
+        new AugmentEntry("Pandora's Items 3",      "A", "Any flexible comp", "판도라의 아이템 III"), // DA_PandorasItemsIII
+        new AugmentEntry("Sun and Moon",           "A", "Lunar Nidalee", "해와 달"),                 // DA_18_LunarTraitAugment
         // --- Gold ---
-        new AugmentEntry("Big Grab Bag",           "S", "Any comp — 3 random components"),
-        new AugmentEntry("Explosive Growth",       "S", "Reroll comps, Elderwood"),
-        new AugmentEntry("Item Grab Bag I",        "S", "Any itemized carry"),
-        new AugmentEntry("Swordsmith",             "S", "Any AD or flex carry"),
-        new AugmentEntry("Bronze For Life II",     "A", "Best at stage 3-2"),
-        new AugmentEntry("Component Quest",        "A", "Any carry — complete for Prismatic item"),
-        new AugmentEntry("Branching Out",          "A", "Elderwood Aphelios, Khazix"),
-        new AugmentEntry("Seraphim's Staff",       "A", "AP comps"),
-        new AugmentEntry("Focused Fire",           "A", "Hunter Sivir, Aphelios"),
-        new AugmentEntry("Gilded Steel",           "A", "AD comps"),
-        new AugmentEntry("Trade Sector",           "A", "Reroll comps (early econ)"),
-        new AugmentEntry("Small Furry Friend",     "A", "Pebbles reroll, Sprykin Teemo"),
-        new AugmentEntry("Portable Forge",         "A", "Any itemized carry"),
-        new AugmentEntry("Pandora's Items 2",      "B", ""),
-        new AugmentEntry("Clockwork Accelerator",  "B", "Sprykin comps"),
-        new AugmentEntry("Frontline Foundation",   "B", "Tank-heavy boards"),
-        new AugmentEntry("Exclusive Customization","B", ""),
+        new AugmentEntry("Big Grab Bag",           "S", "Any comp — 3 random components", "큰 꾸러미"), // DA_BigGrabBag
+        new AugmentEntry("Explosive Growth",       "S", "Reroll comps, Elderwood", "폭발적인 성장"), // DA_ExplosiveGrowth
+        new AugmentEntry("Item Grab Bag I",        "S", "Any itemized carry", "아이템 꾸러미"),      // DA_ItemGrabBag
+        new AugmentEntry("Swordsmith",             "S", "Any AD or flex carry", "검 제작자"),        // TFT_Augment_ForgeSword
+        new AugmentEntry("Bronze For Life II",     "A", "Best at stage 3-2", "영원한 브론즈 II"),   // DA_BronzeForLifeII
+        new AugmentEntry("Component Quest",        "A", "Any carry — complete for Prismatic item", "조합 아이템 퀘스트"), // DA_ComponentQuest
+        new AugmentEntry("Branching Out",          "A", "Elderwood Aphelios, Khazix", "가지 뻗기"), // DA_BranchingOut
+        new AugmentEntry("Seraphim's Staff",       "A", "AP comps", "고위천사의 지팡이"),          // DA_SeraphimsStaff
+        new AugmentEntry("Focused Fire",           "A", "Hunter Sivir, Aphelios", "화력 집중"),    // DA_FocusedFire
+        new AugmentEntry("Gilded Steel",           "A", "AD comps", "도금 강철"),                   // DA_GildedSteel
+        new AugmentEntry("Trade Sector",           "A", "Reroll comps (early econ)", "교환의 장"), // DA_TradeSector
+        new AugmentEntry("Small Furry Friend",     "A", "Pebbles reroll, Sprykin Teemo", "작은 털뭉치 친구"), // DA_18_SprykinAugment
+        new AugmentEntry("Portable Forge",         "A", "Any itemized carry", "휴대용 대장간"),  // DA_PortableForge
+        new AugmentEntry("Pandora's Items 2",      "B", "", "판도라의 아이템 II"),                 // DA_PandorasItemsIIMinus
+        new AugmentEntry("Clockwork Accelerator",  "B", "Sprykin comps", "시계태엽 윤활유"),      // DA_ClockworkAccelerator
+        new AugmentEntry("Frontline Foundation",   "B", "Tank-heavy boards", "전방의 토대"),      // DA_FrontlineFoundation
+        new AugmentEntry("Exclusive Customization","B", "", "특별 맞춤 설정"),                     // DA_ExclusiveCustomization
         // --- Silver ---
-        new AugmentEntry("Pandora's Items 1",      "B", ""),
-        new AugmentEntry("Component Grab Bag",     "B", ""),
-        new AugmentEntry("Lucky Gloves",           "B", ""),
-        new AugmentEntry("Meditation",             "B", ""),
-        new AugmentEntry("Heroic Grab Bag",        "C", ""),
+        new AugmentEntry("Pandora's Items 1",      "B", "", "판도라의 아이템"),                     // DA_PandorasItemsI
+        new AugmentEntry("Component Grab Bag",     "B", ""),   // no Set 18 CDragon match — no Korean alias
+        new AugmentEntry("Lucky Gloves",           "B", "", "행운의 장갑"),                         // DA_LuckyGloves
+        new AugmentEntry("Meditation",             "B", ""),   // not in live CDragon Set 18 augments
+        new AugmentEntry("Heroic Grab Bag",        "C", "", "영웅 꾸러미"),                        // DA_HeroicGrabBag
     };
 
     // Timeless mechanics. Verify per set.

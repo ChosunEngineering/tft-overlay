@@ -196,14 +196,104 @@ public class RemoteDataTest {
 
     private static void applyKeepingSetData(JSONObject o, Runnable check) throws Exception {
         String name = SetData.SET_NAME; int[] size = SetData.SIZE; String[][] champs = SetData.CHAMPS;
+        String[][] ko = SetData.KO_CHAMPS;
         try {
             assertTrue(RemoteData.apply(o));
             check.run();
         } finally {
             SetData.SET_NAME = name; SetData.SIZE = size; SetData.CHAMPS = champs;
+            SetData.KO_CHAMPS = ko;
             SetData.EVENT_NAME = null; SetData.EVENT_SIZE = null;
-            SetData.EVENT_CHAMPS = null; SetData.EVENT_GODS = null;
+            SetData.EVENT_CHAMPS = null; SetData.EVENT_GODS = null; SetData.EVENT_KO_CHAMPS = null;
         }
+    }
+
+    private static JSONObject koreanTable(JSONObject o, String prefix) throws Exception {
+        JSONArray champs = o.getJSONArray("champs");
+        JSONArray ko = new JSONArray();
+        for (int t = 0; t < champs.length(); t++) {
+            JSONArray row = new JSONArray();
+            JSONArray crow = champs.getJSONArray(t);
+            for (int i = 0; i < crow.length(); i++) row.put(prefix + t + "_" + i);
+            ko.put(row);
+        }
+        o.put("koChamps", ko);
+        return o;
+    }
+
+    // ---- optional koChamps table ----
+
+    @Test public void koChampsLoadsAndResolvesCanonicalEnglish() throws Exception {
+        JSONObject o = koreanTable(valid(), "한");
+        assertTrue(RemoteData.validate(o));
+        applyKeepingSetData(o, () -> {
+            assertNotNull(SetData.KO_CHAMPS);
+            assertEquals("한1_0", SetData.KO_CHAMPS[1][0]);
+            assertEquals("Champ1", SetData.canonicalChamp("한1_0"));   // Korean -> English key
+            assertEquals("Champ1", SetData.canonicalChamp("Champ1"));
+            assertNull(SetData.canonicalChamp("없는챔프"));
+        });
+    }
+
+    @Test public void missingKoChampsIsValidAndClearsMismatchedTable() throws Exception {
+        JSONObject o = valid();   // no koChamps, 5 champs — cannot use a 65-name table
+        assertTrue(RemoteData.validate(o));
+        applyKeepingSetData(o, () -> {
+            assertEquals("Set 17", SetData.SET_NAME);
+            assertNull("shape-mismatched Korean table must be cleared", SetData.KO_CHAMPS);
+        });
+    }
+
+    @Test public void missingKoChampsKeepsPreviousTableWhenShapeMatches() throws Exception {
+        String name = SetData.SET_NAME; int[] size = SetData.SIZE; String[][] champs = SetData.CHAMPS;
+        String[][] ko = SetData.KO_CHAMPS;
+        try {
+            // Build a full-roster payload with koChamps, apply it, then re-send the
+            // same roster without koChamps: the loaded table must survive.
+            JSONObject withKo = valid();
+            JSONArray champsArr = new JSONArray();
+            champsArr.put(new JSONArray());
+            for (int t = 1; t <= 5; t++) {
+                JSONArray row = new JSONArray();
+                for (String c : SetData.CHAMPS[t]) row.put(c);
+                champsArr.put(row);
+            }
+            withKo.put("champs", champsArr);
+            koreanTable(withKo, "한");
+            assertTrue(RemoteData.validate(withKo));
+            assertTrue(RemoteData.apply(withKo));
+            String[][] loaded = SetData.KO_CHAMPS;
+            assertNotNull(loaded);
+
+            JSONObject noKo = valid();
+            noKo.put("champs", new JSONArray(champsArr.toString()));
+            assertTrue(RemoteData.validate(noKo));
+            assertTrue(RemoteData.apply(noKo));
+            assertSame(loaded, SetData.KO_CHAMPS);
+        } finally {
+            SetData.SET_NAME = name; SetData.SIZE = size; SetData.CHAMPS = champs;
+            SetData.KO_CHAMPS = ko;
+            SetData.EVENT_CHAMPS = null; SetData.EVENT_KO_CHAMPS = null;
+        }
+    }
+
+    @Test public void malformedKoChampsIsIgnoredNotFatal() throws Exception {
+        JSONObject o = valid();          // 6 rows
+        JSONArray ko = new JSONArray();  // only 2 rows — malformed
+        ko.put(new JSONArray());
+        ko.put(new JSONArray().put("한"));
+        o.put("koChamps", ko);
+        assertTrue(RemoteData.validate(o));
+        applyKeepingSetData(o, () -> {
+            assertEquals("Set 17", SetData.SET_NAME);
+            assertEquals("Champ1", SetData.canonicalChamp("Champ1"));
+            assertNull(SetData.KO_CHAMPS);
+        });
+
+        // non-string / blank entries inside a shape-matching table are rejected too
+        JSONObject o2 = koreanTable(valid(), "한");
+        o2.getJSONArray("koChamps").getJSONArray(1).put(0, JSONObject.NULL);
+        applyKeepingSetData(o2, () -> assertNull(SetData.KO_CHAMPS));
     }
 
     @Test public void badEventTierStillAppliesMainSet() throws Exception {

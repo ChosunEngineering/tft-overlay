@@ -45,10 +45,10 @@ app/src/main/java/com/xanfiend/tftoverlay/
 
 Since v1.86 a new set does **not** require an APK. Edit `data/setdata.json`, push to `main`, and the app pulls it on next launch (`RemoteData.syncAsync` → cache → applied at the *following* launch via `loadCachedOrBundled`). Network result never mutates `SetData` mid-session.
 
-- Runtime source: `https://raw.githubusercontent.com/RvxDevLV/tft-overlay/main/data/setdata.json` (GitHub only — preserves the updater's privacy promise).
+- Runtime source: `https://raw.githubusercontent.com/ChosunEngineering/tft-overlay/main/data/setdata.json` (GitHub only — preserves the updater's privacy promise).
 - `SetData.java` is the **bundled fallback** (offline / pre-first-sync) — keep it current too.
 - Dev tooling: `scripts/gen_setdata.py --from-cdragon` regenerates the JSON from CommunityDragon (carries over `size`/`gods`, which CDragon doesn't publish); `--validate` checks it against the same rules `RemoteData.validate()` enforces (run before committing). CDragon is a **dev-time** source only — never a runtime dependency.
-- Schema: `{version, setName, patch, size[6], gods[], champs[6][]}` — `champs[0]` empty, `champs[1..5]` per cost tier, all non-empty. Bad/short payloads are rejected, never overwrite the set.
+- Schema: `{version, setName, patch, size[6], gods[], champs[6][], koChamps[6][]?}` — `champs[0]` empty, `champs[1..5]` per cost tier, all non-empty. Optional `koChamps` mirrors `champs` index-for-index with Korean names (absent/malformed tables are ignored, never fatal). Bad/short payloads are rejected, never overwrite the set.
 - `SetData` per-set fields (`SET_NAME`, `PATCH`, `SIZE`, `CHAMPS`, `GODS`) are non-final and treated as read-only outside `RemoteData`. `Pool.invalidateData()` drops the cost cache after a swap.
 
 ## SharedPreferences keys (Pool.java)

@@ -1,5 +1,9 @@
 package com.xanfiend.tftoverlay;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 /*
  * ============================================================
  *  TRAIT DATA  --  THIS FILE CHANGES EVERY SET
@@ -50,6 +54,58 @@ public final class TraitData {
         {"Summoner",       "2 / 3", "Empowers each Summoner's summons"},
         {"Vanguard",       "2 / 4 / 6", "Max-Health shield at combat start and below half Health"},
     };
+
+    // Korean trait names, keyed by the English trait name in TRAITS above.
+    // Verified against live CommunityDragon ko_kr.json Set 18: each English
+    // trait matched to its CDragon trait by name, then its Korean name taken
+    // from the same apiName (DA_18_Hunter -> 사냥꾼, DA_18_Slayer/Ravager -> 약탈자).
+    // No entry is translated by hand. ScreenScanner matches Korean OCR text
+    // against these aliases and reports the canonical English trait name.
+    public static final Map<String, String> KO_NAMES;
+    static {
+        Map<String, String> m = new LinkedHashMap<>();
+        m.put("Apex Predator",  "최상위 포식자");
+        m.put("Attuned",        "조율");
+        m.put("Avatar",         "화신");
+        m.put("Blackthorn",     "검은 가시");
+        m.put("Blossom",        "개화");
+        m.put("Bounty Seeker",  "현상금 추적자");
+        m.put("Caustic",        "부식");
+        m.put("Coven",          "악의 여단");
+        m.put("Elderwood",      "나무정령");
+        m.put("Emerald Aspect", "에메랄드 성위");
+        m.put("Fae",            "요정");
+        m.put("Flora Fatalis",  "치명적인 꽃");
+        m.put("Greenfather",    "자연의 아버지");
+        m.put("Inferno",        "지옥불");
+        m.put("Lunar",          "달빛");
+        m.put("Monolith",       "거석");
+        m.put("Old Growth",     "고목");
+        m.put("Primal",         "원시");
+        m.put("Riftbeast",      "협곡야수");
+        m.put("Rival",          "경쟁자");
+        m.put("Solar",          "햇빛");
+        m.put("Sprykin",        "날렵이");
+        m.put("Thornmaiden",    "가시의 여인");
+        m.put("Adaptor",        "적응가");
+        m.put("Brawler",        "싸움꾼");
+        m.put("Defender",       "엄호대");
+        m.put("Executioner",    "처형자");
+        m.put("Hunter",         "사냥꾼");
+        m.put("Invoker",        "기원자");
+        m.put("Juggernaut",     "전쟁기계");
+        m.put("Rapidfire",      "속사포");
+        m.put("Ravager",        "약탈자");
+        m.put("Spellweaver",    "주문술사");
+        m.put("Summoner",       "소환사");
+        m.put("Vanguard",       "선봉대");
+        KO_NAMES = Collections.unmodifiableMap(m);
+    }
+
+    /** Korean alias for an English trait name, or null when none is verified. */
+    public static String koName(String englishName){
+        return englishName == null ? null : KO_NAMES.get(englishName);
+    }
 
     private TraitData() {}
 }

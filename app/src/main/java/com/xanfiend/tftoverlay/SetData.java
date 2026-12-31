@@ -74,10 +74,12 @@ public final class SetData {
     public static String EVENT_NAME = null;
     public static int[] EVENT_SIZE = null;
     public static String[][] EVENT_CHAMPS = null;
+    public static String[][] EVENT_KO_CHAMPS = null;
     public static String[] EVENT_GODS = null;
 
     private static String stdName; private static int[] stdSize;
     private static String[][] stdChamps; private static String[] stdGods;
+    private static String[][] stdKoChamps;
     private static boolean eventActive = false;
 
     public static synchronized boolean eventAvailable(){ return EVENT_CHAMPS != null; }
@@ -88,14 +90,15 @@ public final class SetData {
         if(on == eventActive) return true;
         if(on){
             if(EVENT_CHAMPS == null) return false;
-            stdName=SET_NAME; stdSize=SIZE; stdChamps=CHAMPS; stdGods=GODS;
+            stdName=SET_NAME; stdSize=SIZE; stdChamps=CHAMPS; stdGods=GODS; stdKoChamps=KO_CHAMPS;
             if(EVENT_NAME != null) SET_NAME = EVENT_NAME;
             if(EVENT_SIZE != null) SIZE = EVENT_SIZE;
             CHAMPS = EVENT_CHAMPS;
+            KO_CHAMPS = EVENT_KO_CHAMPS;
             GODS = EVENT_GODS != null ? EVENT_GODS : new String[0];
             eventActive = true;
         } else {
-            if(stdChamps != null){ SET_NAME=stdName; SIZE=stdSize; CHAMPS=stdChamps; GODS=stdGods; }
+            if(stdChamps != null){ SET_NAME=stdName; SIZE=stdSize; CHAMPS=stdChamps; GODS=stdGods; KO_CHAMPS=stdKoChamps; }
             eventActive = false;
         }
         // every roster-derived cache must rebuild against the new list
@@ -129,6 +132,75 @@ public final class SetData {
         {"Alune","Ashe","Draven","ElderDragon","Gnar","Ivern","Kennen",
          "Lux","Maokai","Taric"}
     };
+
+    // Korean champion names, index-for-index parallel to CHAMPS above. Bundled
+    // fallback comes from CommunityDragon ko_kr.json Set 18, matched to the
+    // English table through the locale-stable apiName (DA_18_Akali_AD -> 아칼리,
+    // DA_18_RekSai -> 렉사이); RemoteData overwrites it when the synced JSON
+    // carries a valid "koChamps" table. Null when no Korean table is available;
+    // the scanner then simply matches English names only.
+    public static String[][] KO_CHAMPS = {
+        {}, // index 0 unused
+
+        // 1-cost
+        {"아칼리","카밀","불타는묘목","카르마","코부코","레오나","오른",
+         "조약돌","라칸","렉사이","바루스","베이가","자야","요릭"},
+
+        // 2-cost
+        {"알리스타","케이틀린","엘리스","심술두꺼비","케일","르블랑","어스름늑대",
+         "바위게","세주아니","쉔","티모","워윅","유나라"},
+
+        // 3-cost
+        {"아지르","카시오페아","다이애나","피들스틱","헤카림","카직스","코그모",
+         "돌거북","어미부리","마스터이","람머스","렝가","트리스타나","바이"},
+
+        // 4-cost
+        {"아리","아무무","아펠리오스","덩굴정령","이즈리얼","릴리아","말파이트",
+         "모르가나","니달리","감시자","세트","시비르","소라카","자이라"},
+
+        // 5-cost
+        {"알룬","애쉬","드레이븐","장로드래곤","나르","아이번","케넨",
+         "럭스","마오카이","타릭"}
+    };
+
+    /** Lowercase a-z, 0-9 and Hangul syllables — same key rule as the scanner. */
+    private static String champKey(String s){
+        if(s == null) return "";
+        StringBuilder b = new StringBuilder(s.length());
+        for(int i = 0; i < s.length(); i++){
+            char c = s.charAt(i);
+            if(c >= 'A' && c <= 'Z') c += 32;
+            if((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || (c >= '\uAC00' && c <= '\uD7A3')) b.append(c);
+        }
+        return b.toString();
+    }
+
+    /** Canonical (English) champion key for an English name or its Korean alias
+     *  ("아칼리" / "Akali" -> "Akali", "렉'사이" -> "RekSai"), or null when the
+     *  name is not in the active roster. Pool/item/trait tables are keyed by the
+     *  English name, so Korean OCR results resolve through this. */
+    public static String canonicalChamp(String name){
+        String key = champKey(name);
+        if(key.isEmpty()) return null;
+        String[][] champs = CHAMPS;
+        if(champs == null) return null;
+        for(int t = 0; t < champs.length; t++){
+            String[] row = champs[t];
+            if(row == null) continue;
+            for(int i = 0; i < row.length; i++)
+                if(row[i] != null && champKey(row[i]).equals(key)) return row[i];
+        }
+        String[][] ko = KO_CHAMPS;
+        if(ko != null){
+            for(int t = 0; t < champs.length && t < ko.length; t++){
+                String[] crow = champs[t], krow = ko[t];
+                if(crow == null || krow == null) continue;
+                for(int i = 0; i < crow.length && i < krow.length; i++)
+                    if(crow[i] != null && krow[i] != null && champKey(krow[i]).equals(key)) return crow[i];
+            }
+        }
+        return null;
+    }
 
     private SetData() {} // no instances
 }

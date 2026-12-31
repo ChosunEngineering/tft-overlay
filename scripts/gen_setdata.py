@@ -82,20 +82,48 @@ def _valid_cost(c) -> bool:
     return isinstance(cost, int) and not isinstance(cost, bool) and 1 <= cost <= 5
 
 
+def _is_playable(c) -> bool:
+    """Shop-playable champion: valid cost 1-5, a non-empty name and >= 1 trait.
+
+    Live CDragon Set 18 also lists two cost-1 entries with no traits that are
+    NOT shop champions: DA_18_CrimsonRaptor_Mini ("Tiny Beak": hp/damage null,
+    empty ability) and DA_18_AzirSoldier (Azir's summon). The bundled 65-champ
+    Set 18 roster excludes Tiny Beak, so traitless entries are dropped here;
+    every real Set 18 / Set 19 shop champion carries at least one trait."""
+    return (_valid_cost(c) and bool(clean_name(c.get("name", "")))
+            and not (isinstance(c.get("traits"), list) and len(c.get("traits")) == 0))
+
+
+def preserve_spelling(tiers, prev_champs):
+    """Keep the previous table's display spelling for champions whose
+    normalized name already exists (e.g. CDragon now says "LeBlanc"/"KhaZix"/
+    "KogMaw" while data/setdata.json and the bundled SetData.java /
+    ChampItemData / ThreatData keys use "Leblanc"/"Khazix"/"Kogmaw").
+    Matching is by norm(), so membership and order never change."""
+    keep: dict[str, str] = {}
+    for row in prev_champs or []:
+        if isinstance(row, list):
+            for n in row:
+                if isinstance(n, str) and n:
+                    keep.setdefault(norm(n), n)
+    return [[keep.get(norm(n), n) for n in row] for row in tiers]
+
+
 def select_champs(champions) -> list[list[dict]]:
     """Pick the playable champion entries of a CDragon set into the 6-row table
-    (index 0 unused): cost 1-5, non-empty name, ONE entry per champion name.
-    CDragon lists form/role variants as separate entries with the same name
-    (DA_18_Akali_AD / DA_18_Akali_AP, DA_Lux18_Base / DA_Lux18_Coven ...); a
-    roster with the same champion twice would double-count its pool copies.
-    Duplicates collapse to the lexicographically first apiName, and each cost
-    row is sorted by clean English name so en/ko rows line up by index."""
+    (index 0 unused): cost 1-5, non-empty name, >= 1 trait (drops PvE/summon
+    mini units), ONE entry per champion name. CDragon lists form/role variants
+    as separate entries with the same name (DA_18_Akali_AD / DA_18_Akali_AP,
+    DA_Lux18_Base / DA_Lux18_Coven ...); a roster with the same champion twice
+    would double-count its pool copies. Duplicates collapse to the
+    lexicographically first apiName, and each cost row is sorted by clean
+    English name so en/ko rows line up by index."""
     chosen: dict[str, dict] = {}
     for c in champions or []:
         if not isinstance(c, dict):
             continue
         name = clean_name(c.get("name", ""))
-        if not name or not _valid_cost(c):
+        if not name or not _is_playable(c):
             continue
         key = norm(name)
         prev = chosen.get(key)
@@ -252,7 +280,7 @@ def do_generate(lang: str = "en_us") -> None:
         sys.exit(f"weak match ({best_score}/{len(want)}) — current set likely not on CDN yet")
 
     en_champs = best_set.get("champions", [])
-    tiers = build_tiers(en_champs)
+    tiers = preserve_spelling(build_tiers(en_champs), prev.get("champs"))
     doc = {
         "version": 1,
         "setName": prev.get("setName") or best_set.get("name") or best_key,
