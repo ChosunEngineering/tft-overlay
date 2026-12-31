@@ -45,12 +45,15 @@ jobs:
       - name: Check signing secrets
         id: signing
         env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+          if [ -n "$SIGNING_KEY" ]; then
+            echo "has_signing=true" >> "$GITHUB_OUTPUT"
+          elif [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
             echo "has_signing=true" >> "$GITHUB_OUTPUT"
           else
             echo "has_signing=false" >> "$GITHUB_OUTPUT"
@@ -62,12 +65,11 @@ jobs:
       - name: Check signed builds with a throwaway key
         if: github.event_name == 'pull_request'
         run: |
-          export KEYSTORE_FILE="$RUNNER_TEMP/throwaway.keystore" KEY_ALIAS=throwaway
-          export KEYSTORE_PASSWORD="$(openssl rand -hex 16)"
-          export KEY_PASSWORD="$KEYSTORE_PASSWORD"
-          keytool -genkeypair -keystore "$KEYSTORE_FILE" -storetype PKCS12 -alias "$KEY_ALIAS" \
-            -keyalg RSA -keysize 2048 -validity 1 -dname "CN=throwaway" \
-            -storepass:env KEYSTORE_PASSWORD -keypass:env KEY_PASSWORD
+          export P="$(openssl rand -hex 32)"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/made.keystore" -storetype PKCS12 -alias tftscryer \
+            -keyalg RSA -keysize 2048 -validity 1 -dname "CN=throwaway" -storepass:env P -keypass:env P
+          SIGNING_KEY="$P.$(base64 -w0 "$RUNNER_TEMP/made.keystore")"
+          . scripts/signing_env.sh
           ./gradlew assembleDebug assembleRelease --no-daemon --stacktrace
           BT="$ANDROID_HOME/build-tools/34.0.0"
           for t in debug release; do
@@ -79,21 +81,17 @@ jobs:
           cmp "$RUNNER_TEMP/debug.cert" "$RUNNER_TEMP/release.cert"
           echo "debug and release share one signature"
 
-      - name: Decode keystore
-        if: github.event_name != 'pull_request' && steps.signing.outputs.has_signing == 'true'
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-        run: |
-          echo "$KEYSTORE_BASE64" | base64 -d > $RUNNER_TEMP/tftscryer.keystore
-          echo "KEYSTORE_FILE=$RUNNER_TEMP/tftscryer.keystore" >> $GITHUB_ENV
-
       - name: Build signed release APK
         if: github.event_name != 'pull_request' && steps.signing.outputs.has_signing == 'true'
         env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew assembleRelease --no-daemon --stacktrace
+        run: |
+          . scripts/signing_env.sh
+          ./gradlew assembleRelease --no-daemon --stacktrace
 
       - name: Build debug APK (signing secrets not configured)
         if: github.event_name != 'pull_request' && steps.signing.outputs.has_signing != 'true'
