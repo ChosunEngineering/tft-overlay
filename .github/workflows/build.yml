@@ -56,8 +56,8 @@ jobs:
             echo "has_signing=false" >> "$GITHUB_OUTPUT"
           fi
 
-      # Pull requests get no secrets, so a key made here and thrown away stands in
-      # for the real one. It proves the shrunk release build works and that debug
+      # Pull requests never touch the real key: one made here and thrown away stands in
+      # for it. It proves the shrunk release build works and that debug
       # and release come out with the same signature. These APKs are never uploaded.
       - name: Check signed builds with a throwaway key
         if: github.event_name == 'pull_request'
