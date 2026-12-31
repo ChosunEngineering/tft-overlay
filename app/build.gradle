@@ -44,6 +44,12 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
         debug {
+            // -PtestApk: the test build from a pull request. The name says so, and it
+            // carries only the phone and tablet processors to keep the download small.
+            if (project.hasProperty('testApk')) {
+                versionNameSuffix "-test"
+                ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
+            }
             // Signing key available: sign debug with it too, so debug and release
             // builds install over each other. Without it (forks, pull requests)
             // debug keeps Gradle's own throwaway debug key.

@@ -45,6 +45,11 @@ $stopped = $false
 try { Register-TftSigningKey "$dir-other" } catch { $stopped = $true }
 Check ($stopped -and -not (Test-Path "$dir-other")) 'a key registered from another PC is never replaced'
 
+$before = $global:Sets
+$global:Store = @{ 'SIGNING_KEY' = 'x' }
+Register-TftSigningKey "$dir-phone"
+Check (($global:Sets -eq $before) -and -not (Test-Path "$dir-phone")) 'a key registered from a phone is left alone'
+
 # a real program must receive exactly the value plus a line break, which gh strips,
 # also on a UTF-8 console, where Windows PowerShell 5.1 would put a BOM in front
 Remove-Item Function:gh

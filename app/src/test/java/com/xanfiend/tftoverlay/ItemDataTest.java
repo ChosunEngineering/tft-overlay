@@ -15,7 +15,10 @@ public class ItemDataTest {
     }
 
     @Test public void knownCombines(){
-        assertEquals("Infinity Edge", ItemData.COMBOS[1][1]);   // BF + BF
+        assertEquals("Deathblade", ItemData.COMBOS[1][1]);      // BF + BF
+        assertEquals("Infinity Edge", ItemData.COMBOS[1][6]);   // BF + Gloves
+        assertEquals("Red Buff", ItemData.COMBOS[5][5]);        // Bow + Bow
+        assertEquals("Thief's Gloves", ItemData.COMBOS[6][6]);  // Gloves + Gloves
         assertEquals("Dragon's Claw", ItemData.COMBOS[9][9]);   // Negatron + Negatron
     }
 
@@ -25,6 +28,23 @@ public class ItemDataTest {
         assertEquals("fullItems must be de-duplicated",
             items.size(), new java.util.HashSet<>(items).size());
         assertTrue(items.contains("Infinity Edge"));
+    }
+
+    @Test public void everyPairMakesItsOwnItem(){
+        // 10 components make 55 pairs, and no two pairs make the same item
+        assertEquals(55, ItemData.fullItems().size());
+        for(int i=1;i<=10;i++) for(int j=1;j<=10;j++) assertNotNull(i+"+"+j, ItemData.COMBOS[i][j]);
+    }
+
+    @Test public void koreanNamesCoverEveryItemAndComponent(){
+        java.util.Locale before=java.util.Locale.getDefault();
+        try{
+            java.util.Locale.setDefault(java.util.Locale.KOREA);
+            for(String it : ItemData.fullItems())
+                assertTrue(it, !ItemData.label(it).equals(it) || it.isEmpty());
+            for(int i=1;i<=10;i++) assertFalse(ItemData.component(i).equals(ItemData.COMPONENTS[i]));
+            assertEquals("죽음의 검", ItemData.label("Deathblade"));
+        } finally { java.util.Locale.setDefault(before); }
     }
 
     @Test public void itemPropertyTags(){

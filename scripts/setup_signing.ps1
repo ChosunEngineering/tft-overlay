@@ -97,6 +97,10 @@ function Register-TftSigningKey([string]$Dir) {
     }
 
     $names = @(Get-TftSecretNames)
+    if ($names -contains 'SIGNING_KEY') {
+        Write-Host '휴대폰에서 만든 키가 이미 등록돼 있습니다. 아무것도 바꾸지 않았습니다.' -ForegroundColor Green
+        return
+    }
     if (@($TftSecrets | Where-Object { $names -notcontains $_ }).Count -eq 0) {
         Write-Host '네 개가 이미 모두 등록돼 있습니다. 아무것도 바꾸지 않았습니다.' -ForegroundColor Green
         return

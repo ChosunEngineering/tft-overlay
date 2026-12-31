@@ -55,7 +55,7 @@ final class BuildsTab {
                         "Set 18 빌드·등급은 Set 19 로스터로 넘어오며 제거했습니다. 아직 검증된 Set 19 최적 아이템·캐리 등급 출처가 없어 틀린 추천 대신 표시를 비워 두었습니다. 검증된 빌드가 추가되면 이 탭이 채워집니다."));
             Button done=new Button(svc); done.setText(Loc.t("DONE", "완료")); done.setAllCaps(false);
             done.setBackground(svc.ui.box(BLOOD,6,BLOODL,2)); done.setTextColor(BONE); done.setTextSize(15); done.setTypeface(null, android.graphics.Typeface.BOLD);
-            done.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){ svc.itemA=-1; svc.itemB=-1; svc.closePanel(); } });
+            done.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){ svc.closePanel(); } });
             LinearLayout.LayoutParams dl=new LinearLayout.LayoutParams(-1,-2); dl.setMargins(0,14,0,0); done.setLayoutParams(dl);
             root.addView(done);
             return;
@@ -110,7 +110,7 @@ final class BuildsTab {
                 for(int i=0;i<b.items.length;i++){
                     boolean bis=(i==0);
                     LinearLayout irow=new LinearLayout(svc); irow.setOrientation(LinearLayout.HORIZONTAL); irow.setGravity(Gravity.CENTER_VERTICAL);
-                    irow.setBackground(svc.ui.box(bis?0xFF1A1400:VOID,6,bis?GOLD:EDGE,bis?2:1)); irow.setPadding(11,10,11,10);
+                    irow.setBackground(svc.ui.box(bis?CARD:VOID,6,bis?GOLD:EDGE,bis?2:1)); irow.setPadding(11,10,11,10);
                     LinearLayout.LayoutParams irl=new LinearLayout.LayoutParams(-1,-2); irl.setMargins(0,0,0,4); irow.setLayoutParams(irl);
                     TextView it=new TextView(svc); it.setText("◆  "+b.items[i]);
                     it.setTextColor(bis?GOLD:BONE); it.setTextSize(13);
@@ -183,7 +183,7 @@ final class BuildsTab {
 
         Button done=new Button(svc); done.setText(Loc.t("DONE", "완료")); done.setAllCaps(false);
         done.setBackground(svc.ui.box(BLOOD,6,BLOODL,2)); done.setTextColor(BONE); done.setTextSize(15); done.setTypeface(null, android.graphics.Typeface.BOLD);
-        done.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){ svc.itemA=-1; svc.itemB=-1; svc.closePanel(); } });
+        done.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){ svc.closePanel(); } });
         LinearLayout.LayoutParams dl=new LinearLayout.LayoutParams(-1,-2); dl.setMargins(0,14,0,0); done.setLayoutParams(dl);
         root.addView(done);
     }
@@ -423,7 +423,7 @@ final class BuildsTab {
                 cmpRow.addView(cc);
             }
             TextView clrCmp=new TextView(svc); clrCmp.setText("✕");
-            clrCmp.setTextColor(BLOODL); clrCmp.setTextSize(12); clrCmp.setGravity(Gravity.CENTER);
+            clrCmp.setTextColor(Kit.WARN); clrCmp.setTextSize(12); clrCmp.setGravity(Gravity.CENTER);
             clrCmp.setBackground(svc.ui.box(CARD,6,EDGE,1)); clrCmp.setPadding(10,6,10,6);
             clrCmp.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){ augCompare.clear(); svc.showPanel(); }});
             cmpRow.addView(clrCmp);
@@ -735,8 +735,8 @@ final class BuildsTab {
             TextView pl=new TextView(svc); pl.setText(rem<=0?Loc.t("gone","없음"):(!rollable?Loc.t("unlock only","언락 전용"):Loc.t("per shop","상점당"))); pl.setTextColor(ASH); pl.setTextSize(9); pl.setGravity(Gravity.CENTER);
             vbox.addView(pct); vbox.addView(pl); card.addView(vbox);
 
-            TextView minus=new TextView(svc); minus.setText("\u2212"); minus.setTextColor(BLOODL); minus.setTextSize(20); minus.setGravity(Gravity.CENTER);
-            minus.setBackground(svc.ui.box(0xFF1A0C0E,5,BLOOD,1)); minus.setWidth(50); minus.setHeight(44);
+            TextView minus=new TextView(svc); minus.setText("\u2212"); minus.setTextColor(Kit.WARN); minus.setTextSize(20); minus.setGravity(Gravity.CENTER);
+            minus.setBackground(svc.ui.box(CARD,5,BLOOD,1)); minus.setWidth(50); minus.setHeight(44);
             minus.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){ svc.pool.add(name,-1); svc.buzz(); svc.showPanel(); } });
             card.addView(minus);
             root.addView(card);
@@ -752,13 +752,13 @@ final class BuildsTab {
         deathTip.setTextColor(GOLD); deathTip.setTextSize(10); deathTip.setPadding(2,6,2,0); root.addView(deathTip);
 
         final Button wipe=new Button(svc); wipe.setText(Loc.t("RESET ALL", "전체 초기화")); wipe.setAllCaps(false);
-        wipe.setBackground(svc.ui.box(0xFF1A0C0E,6,BLOOD,2)); wipe.setTextColor(BLOODL); wipe.setTextSize(13);
+        wipe.setBackground(svc.ui.box(CARD,6,BLOOD,2)); wipe.setTextColor(Kit.WARN); wipe.setTextSize(13);
         // two-tap confirm so a stray tap can't wipe the game mid-match: first tap
         // arms the button (label changes, auto-disarms after 3s); second tap wipes.
         final boolean[] armed={false};
         final Runnable disarm=new Runnable(){ public void run(){
             armed[0]=false; wipe.setText(Loc.t("RESET ALL", "전체 초기화"));
-            wipe.setBackground(svc.ui.box(0xFF1A0C0E,6,BLOOD,2)); wipe.setTextColor(BLOODL);
+            wipe.setBackground(svc.ui.box(CARD,6,BLOOD,2)); wipe.setTextColor(Kit.WARN);
         }};
         wipe.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){
             if(armed[0]){ wipe.removeCallbacks(disarm); svc.pool.reset(); svc.undoAction=null; svc.undoLabel=null; svc.econUndoAction=null; svc.econUndoLabel=null; svc.refreshHud(); svc.showPanel(); return; }
@@ -772,14 +772,11 @@ final class BuildsTab {
         LinearLayout.LayoutParams crl=new LinearLayout.LayoutParams(-1,-2); crl.setMargins(0,14,0,0); credit.setLayoutParams(crl);
         root.addView(credit);
 
-        // version + get-latest link. opens GitHub in the browser (no INTERNET
-        // permission needed: the browser does the network, not this app).
         TextView ver=new TextView(svc);
-        ver.setText(APP_VERSION + Loc.t("  \u00b7  tap for the latest on GitHub", "  \u00b7  탭하면 GitHub 최신 릴리스로 이동"));
+        ver.setText(APP_VERSION);
         ver.setTextColor(GOLD); ver.setTextSize(10); ver.setGravity(Gravity.CENTER);
         ver.setPadding(0,8,0,0);
         LinearLayout.LayoutParams vrl=new LinearLayout.LayoutParams(-1,-2); vrl.setMargins(0,4,0,0); ver.setLayoutParams(vrl);
-        ver.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){ svc.openLatest(); } });
         root.addView(ver);
     }
 
