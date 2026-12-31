@@ -63,8 +63,6 @@ public class OverlayService extends Service {
     private View imageScanView = null;
     private Bitmap imageScanBmp = null;
     private int devTapCount = 0; // taps on the version label toward unlocking dev tools
-    // This fork links only to its own repo for releases/updates.
-    private static final String RELEASES_URL = "https://github.com/ChosunEngineering/tft-overlay/releases";
 
     // Shop odds live in SetData so set updates stay one-file
     private static final int[][] ODDS = SetData.ODDS;
@@ -5687,18 +5685,6 @@ private boolean lastTapOk;
                 huntBuyNext(names,pos,idx+1,cropTop,shopBefore);
             }},70);
         }});
-    }
-
-    // opens the GitHub releases page in the user's browser. Uses an Intent,
-    // which does NOT require the INTERNET permission -- the browser handles
-    // the network, so the app stays fully offline.
-    void openLatest(){
-        try {
-            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(RELEASES_URL));
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(i);
-            closePanel();
-        } catch(Exception e){ android.util.Log.w("TFTScryer","openLatest failed: "+e.getMessage()); }
     }
 
     @Override public void onConfigurationChanged(android.content.res.Configuration newConfig){

@@ -3,7 +3,6 @@ package com.xanfiend.tftoverlay;
 import android.content.Context;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
-import android.content.pm.ProviderInfo;
 
 import androidx.test.core.app.ApplicationProvider;
 
@@ -18,7 +17,7 @@ import static org.junit.Assert.*;
 
 /**
  * The fork's app ID differs from the Java package. These tests pin what depends on
- * the installed ID: own-window detection, the update installer and the version label.
+ * the installed ID: own-window detection, permissions and the version label.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 33)
@@ -49,13 +48,10 @@ public class AppIdentityTest {
         assertEquals("v" + pi.versionName, OverlayService.APP_VERSION);
     }
 
-    @Test public void updateInstallerWorksUnderTheNewId() throws Exception {
-        PackageManager pm = ctx.getPackageManager();
-        // Updater.install() hands the APK over through this provider
-        ProviderInfo p = pm.resolveContentProvider(ctx.getPackageName() + ".fileprovider", 0);
-        assertNotNull(p);
-        PackageInfo pi = pm.getPackageInfo(ctx.getPackageName(), PackageManager.GET_PERMISSIONS);
-        assertTrue(Arrays.asList(pi.requestedPermissions)
+    @Test public void askedPermissionsLeaveOutInstallingApps() throws Exception {
+        // private app, no self-update: this permission would only add an install warning
+        PackageInfo pi = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), PackageManager.GET_PERMISSIONS);
+        assertFalse(Arrays.asList(pi.requestedPermissions)
                 .contains("android.permission.REQUEST_INSTALL_PACKAGES"));
     }
 }

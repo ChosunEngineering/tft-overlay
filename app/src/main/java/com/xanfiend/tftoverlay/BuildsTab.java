@@ -772,14 +772,11 @@ final class BuildsTab {
         LinearLayout.LayoutParams crl=new LinearLayout.LayoutParams(-1,-2); crl.setMargins(0,14,0,0); credit.setLayoutParams(crl);
         root.addView(credit);
 
-        // version + get-latest link. opens GitHub in the browser (no INTERNET
-        // permission needed: the browser does the network, not this app).
         TextView ver=new TextView(svc);
-        ver.setText(APP_VERSION + Loc.t("  \u00b7  tap for the latest on GitHub", "  \u00b7  탭하면 GitHub 최신 릴리스로 이동"));
+        ver.setText(APP_VERSION);
         ver.setTextColor(GOLD); ver.setTextSize(10); ver.setGravity(Gravity.CENTER);
         ver.setPadding(0,8,0,0);
         LinearLayout.LayoutParams vrl=new LinearLayout.LayoutParams(-1,-2); vrl.setMargins(0,4,0,0); ver.setLayoutParams(vrl);
-        ver.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){ svc.openLatest(); } });
         root.addView(ver);
     }
 

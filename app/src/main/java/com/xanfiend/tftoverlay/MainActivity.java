@@ -30,8 +30,6 @@ public class MainActivity extends Activity {
     private int page=HOME, helpPart=0;
     private ScrollView scroll;
     private boolean clearArmed=false;
-    private String updateState="";
-    private static boolean autoCheckedUpdate = false; // once per process, not once per screen rotation
 
     @Override protected void onCreate(Bundle b){
         super.onCreate(b);
@@ -54,17 +52,6 @@ public class MainActivity extends Activity {
 
         // refresh the cached set data in the background for next launch (silent)
         RemoteData.syncAsync(this, null);
-
-        // quiet check on launch: only speaks up when a newer release exists
-        if(!autoCheckedUpdate){
-            autoCheckedUpdate = true;
-            Updater.checkAsync(this, new Updater.CheckCallback(){
-                public void onResult(boolean available, String latest){
-                    if(available) Updater.promptAndInstall(MainActivity.this, latest);
-                }
-                public void onError(String msg){ /* stay silent on launch */ }
-            });
-        }
     }
     @Override protected void onSaveInstanceState(Bundle b){ super.onSaveInstanceState(b); b.putInt("page",page); b.putInt("help",helpPart); }
     // permissions are switched on in the system settings, so look again on every return
@@ -89,7 +76,7 @@ public class MainActivity extends Activity {
             case ITEMS:  head(body, Loc.t("Item recipes","아이템 조합표")); reference.items(body,k); break;
             case TRAITS: head(body, Loc.t("Traits","특성")); reference.traits(body,k); break;
             case HELP:   head(body, Loc.t("Early game and positioning","초반 운영과 배치")); help(body); break;
-            case HOWTO:  head(body, Loc.t("How to use, updates","사용 방법과 업데이트")); howTo(body); break;
+            case HOWTO:  head(body, Loc.t("How to use","사용 방법")); howTo(body); break;
             case CHANGES:head(body, Loc.t("Earlier versions","이전 버전 기록")); changes(body); break;
             case LEGAL:  head(body, Loc.t("Privacy and license","개인정보와 라이선스")); legal(body); break;
             default:     home(body);
@@ -162,7 +149,7 @@ public class MainActivity extends Activity {
                 }}));
             menu.addView(k.rule());
         }
-        item(menu, Loc.t("How to use, updates","사용 방법과 업데이트"), null, HOWTO);
+        item(menu, Loc.t("How to use","사용 방법"), null, HOWTO);
 
         root.addView(new View(this), new LinearLayout.LayoutParams(1,0,1f));
         TextView credit=k.text(Loc.t("Based on RvxDevLV/tft-overlay by @xanfiend\nMIT license and privacy","원본 앱 RvxDevLV/tft-overlay, @xanfiend\nMIT 라이선스와 개인정보 안내"), 12.5f, Kit.SUB, false);
@@ -212,30 +199,17 @@ public class MainActivity extends Activity {
         };
         for(String[] t : tips){ root.addView(k.heading(t[0]), k.wide(12)); root.addView(k.body(t[1]), k.wide(5)); }
         root.addView(k.rule(), ruleTop(20));
-        root.addView(k.menuRow(Loc.t("Check for an update","업데이트 확인"), null, updateState.isEmpty()?OverlayService.APP_VERSION:updateState, true, new View.OnClickListener(){ public void onClick(View v){ checkUpdate(); }}));
-        root.addView(k.rule());
+        root.addView(k.body(Loc.t("Version ","버전 ")+OverlayService.APP_VERSION), k.wide(12));
+        root.addView(k.rule(), ruleTop(12));
         root.addView(k.menuRow(Loc.t("Earlier versions","이전 버전 기록"), null, null, true, new View.OnClickListener(){ public void onClick(View v){ go(CHANGES); }}));
         // Only shown when something looks off, so a normal device stays uncluttered.
         if(!DeviceIntegrity.looksClean()){
             root.addView(k.rule());
-            root.addView(k.body(Loc.t("This looks like a rooted phone or an emulator. Everything works the same, but install this app only from its own GitHub releases page.",
-                "루팅된 폰이나 에뮬레이터로 보여요. 기능은 똑같지만, 앱은 이 프로젝트의 GitHub 릴리스에서만 설치해 주세요.")), k.wide(14));
+            root.addView(k.body(Loc.t("This looks like a rooted phone or an emulator. Everything works the same, but install only the builds you made yourself.",
+                "루팅된 폰이나 에뮬레이터로 보여요. 기능은 똑같지만, 앱은 직접 만든 파일로만 설치해 주세요.")), k.wide(14));
         }
     }
     private LinearLayout.LayoutParams ruleTop(int top){ LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1, Math.max(1,k.dp(1))); p.topMargin=k.dp(top); return p; }
-
-    private void checkUpdate(){
-        setUpdate(Loc.t("Checking","확인 중"));
-        Updater.checkAsync(this, new Updater.CheckCallback(){
-            public void onResult(boolean available, String latest){
-                setUpdate(available ? Loc.t("v"+latest+" is out","v"+latest+" 나옴") : Loc.t("Up to date","최신이에요"));
-                if(available) Updater.promptAndInstall(MainActivity.this, latest);
-            }
-            public void onNoRelease(){ setUpdate(Loc.t("Nothing released yet","아직 나온 버전 없음")); }
-            public void onError(String msg){ setUpdate(""); toast(Loc.t("Couldn't check: ","확인하지 못했어요: ")+msg); }
-        });
-    }
-    private void setUpdate(String t){ updateState=t; if(page==HOWTO) show(HOWTO,true); }
 
     private void changes(LinearLayout root){
         if(Loc.ko()) root.addView(k.body("원본 앱의 기록이라 영어예요."), k.wide(0));
@@ -259,27 +233,27 @@ public class MainActivity extends Activity {
           + "사용하는 것\n"
           + "•  다른 앱 위에 표시 — TFT 위에 목록과 창을 띄웁니다.\n"
           + "•  접근성 서비스 — 지금 버전에서는 쓰지 않습니다. 게임 화면을 읽거나 대신 누르지 않으니 켜지 마세요.\n"
-          + "•  인터넷 — GitHub에만 접속합니다: 앱 업데이트 확인과 현재 세트 챔피언 데이터 받기. "
+          + "•  인터넷 — GitHub에서 현재 세트 챔피언 데이터를 받아 봅니다. 받지 못하면 앱에 든 자료를 씁니다. "
           + "그 외에는 아무것도 주고받지 않습니다. 오프라인에서도 완전히 동작하며 네트워크는 선택 사항입니다.\n\n"
           + "절대 하지 않는 것\n"
           + "•  원격 측정, 추적, 충돌 보고 없음.\n"
           + "•  다른 앱이나 개인 데이터 읽기 없음.\n"
           + "•  스크린샷, 게임 상태, 기기 정보를 어디로도 전송하지 않음.\n\n"
-          + "프로젝트의 GitHub 릴리스에서만 설치해 주세요. 이 안내는 첫 화면의 개인정보와 라이선스에서 언제든 다시 볼 수 있습니다."
+          + "이 안내는 첫 화면의 개인정보와 라이선스에서 언제든 다시 볼 수 있습니다."
           : "TFT Scryer runs on your device. It has no accounts, no analytics, no ads, "
           + "and no third-party services. Your deck, records and settings are stored only on this phone.\n\n"
           + "WHAT IT USES\n"
           + "•  Draw over other apps — to show the list and its window on top of TFT.\n"
           + "•  Accessibility service — not used by this version. The app doesn't read the game's screen "
           + "or tap for you, so leave it off.\n"
-          + "•  Internet — only to reach GitHub: to check for app updates and to fetch the current "
-          + "set's champion data. Nothing else is ever sent or received. The app works fully offline; "
+          + "•  Internet — only to fetch the current set's champion data from GitHub. If that fails, "
+          + "the data inside the app is used. Nothing else is ever sent or received. The app works fully offline; "
           + "the network is optional.\n\n"
           + "WHAT IT NEVER DOES\n"
           + "•  No telemetry, tracking, or crash reporting.\n"
           + "•  No reading other apps or your personal data.\n"
           + "•  No sending screenshots, game state, or device info anywhere.\n\n"
-          + "Install only from the project's GitHub releases. You can re-read this any time from the "
+          + "You can re-read this any time from the "
           + "first screen.";
     }
 

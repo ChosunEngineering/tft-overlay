@@ -7,9 +7,8 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
-# one release build at a time, so a slower older run can't overwrite a newer APK
 concurrency:
   group: release-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: false
@@ -105,8 +104,7 @@ jobs:
           VERSION=$("$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging app/build/outputs/apk/release/app-release.apk | sed -n "s/^package:.* versionName='\([^']*\)'.*/\1/p")
           [[ "$VERSION" =~ ^[0-9.]+$ ]]
           cp app/build/outputs/apk/release/app-release.apk tft-scryer-v${VERSION}.apk
-          cp tft-scryer-v${VERSION}.apk tft-scryer.apk
-          echo "APK_VERSION=${VERSION}" >> $GITHUB_ENV
+          echo "SIGNED_APK=tft-scryer-v${VERSION}.apk" >> $GITHUB_ENV
 
       - name: Rename debug APK
         if: github.event_name != 'pull_request' && steps.signing.outputs.has_signing != 'true'
@@ -114,50 +112,23 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk tft-scryer-debug.apk
           ls -l tft-scryer-debug.apk
 
-      - name: Upload APK artifact
-        if: github.event_name != 'pull_request' && steps.signing.outputs.has_signing == 'true'
-        uses: actions/upload-artifact@v4
+      # The app is for its owner only. Anyone signed in to GitHub can download the
+      # artifacts of a public repository, so nothing is uploaded unless this one is private.
+      # archive: false keeps a plain .apk that a phone can open directly.
+      - name: Upload signed APK
+        if: github.event_name != 'pull_request' && github.event.repository.private && steps.signing.outputs.has_signing == 'true'
+        uses: actions/upload-artifact@v7
         with:
-          name: tft-scryer-apk
-          path: tft-scryer-v*.apk
-
-      - name: Upload debug APK artifact
-        if: github.event_name != 'pull_request' && steps.signing.outputs.has_signing != 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: tft-scryer-debug-apk
-          path: tft-scryer-debug.apk
+          path: ${{ env.SIGNED_APK }}
+          archive: false
           if-no-files-found: error
+          retention-days: 30
 
-      # Only main publishes. Running this workflow by hand on another branch gives a
-      # signed APK as an artifact and leaves the public Release alone.
-      # publishing replaces tft-scryer.apk and resets its count, so save the counts first
-      - name: Log download counts
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.signing.outputs.has_signing == 'true'
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bash scripts/log_downloads.sh
-
-      - name: Publish to Release
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.signing.outputs.has_signing == 'true'
-        uses: softprops/action-gh-release@v2
+      - name: Upload debug APK
+        if: github.event_name != 'pull_request' && github.event.repository.private && steps.signing.outputs.has_signing != 'true'
+        uses: actions/upload-artifact@v7
         with:
-          tag_name: latest
-          name: "TFT Scryer v${{ env.APK_VERSION }}"
-          make_latest: true
-          files: |
-            tft-scryer-v*.apk
-            tft-scryer.apk
-          body: |
-            **v${{ env.APK_VERSION }}** — latest auto-built APK.
-            Download **tft-scryer.apk** below, install on Android (allow unknown sources), grant overlay permission, and scout.
-
-      - name: Remove older APKs from the release
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.signing.outputs.has_signing == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release view latest --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' 2>/dev/null \
-            | grep -E '^tft-scryer-v' | grep -vx "tft-scryer-v${APK_VERSION}.apk" \
-            | while read -r a; do gh release delete-asset latest "$a" --repo "$GITHUB_REPOSITORY" -y; done || true
+          path: tft-scryer-debug.apk
+          archive: false
+          if-no-files-found: error
+          retention-days: 30

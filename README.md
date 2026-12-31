@@ -8,9 +8,6 @@
 
 <br>
 
-[![Download APK](https://img.shields.io/badge/⬇_DOWNLOAD_APK-C1121F?style=for-the-badge&logoColor=white)](https://github.com/ChosunEngineering/tft-overlay/releases/latest/download/tft-scryer.apk)
-
-[![Latest release](https://img.shields.io/github/v/release/ChosunEngineering/tft-overlay?style=flat-square&label=version&color=8B1A1A)](https://github.com/ChosunEngineering/tft-overlay/releases)
 [![Set 19](https://img.shields.io/badge/Set_19-Prismatic_Tour-4E9E5A?style=flat-square)](#-what-it-does)
 [![Android](https://img.shields.io/badge/Android-7%2B-1A1A1A?style=flat-square&logo=android&logoColor=A4C639)](#-install)
 [![Offline](https://img.shields.io/badge/100%25-offline-2E7D32?style=flat-square)](#-is-it-safe)
@@ -47,32 +44,21 @@ This version doesn't read the game's screen, track opponents or tap for you. [Ri
 
 ## ✦ Install
 
-**한국어**
+혼자 쓰는 앱이라 공개 배포는 하지 않습니다. 저장소가 비공개일 때만 설치 파일이 만들어집니다.
 
-1. 휴대폰에서 **[APK 내려받기](https://github.com/ChosunEngineering/tft-overlay/releases/latest/download/tft-scryer.apk)** 를 누릅니다. 페이지가 없다고 나오면 아직 첫 정식 버전이 올라오기 전입니다.
-2. 예전 시험판이나 원본 TFT Scryer가 깔려 있으면 지웁니다. 이 앱은 ID가 달라 따로 설치되므로, 둘 다 두면 오버레이가 두 개 뜹니다.
-3. 받은 파일을 열고, 물어보면 **출처를 알 수 없는 앱 설치**를 허용합니다.
-4. Play 프로텍트 경고가 뜨면 **세부정보 더보기 → 무시하고 설치**를 누릅니다.
-5. 갤럭시에서 설치 자체가 막히면 **설정 → 보안 및 개인정보 보호 → 보안 위험 자동 차단**을 잠시 끄고 설치한 뒤, **반드시 다시 켭니다.**
-6. TFT Scryer를 열고 **다른 앱 위에 표시**를 켠 다음 **내 덱**에서 챔피언을 고르고 **오버레이 시작**을 누릅니다. 접근성 권한은 필요 없습니다.
+1. 폰 브라우저에서 GitHub에 로그인하고 이 저장소의 **Actions → Build APK**에서 가장 최근의 초록색 실행을 엽니다. 새로 만들려면 **Run workflow**를 누릅니다.
+2. 맨 아래 **Artifacts**에서 `tft-scryer-v….apk`를 받아 엽니다. 물어보면 **출처를 알 수 없는 앱 설치**를 허용합니다.
+3. Play 프로텍트 경고가 뜨면 **세부정보 더보기 → 무시하고 설치**를 누릅니다.
+4. 갤럭시에서 설치 자체가 막히면 **설정 → 보안 및 개인정보 보호 → 보안 위험 자동 차단**을 잠시 끄고 설치한 뒤, **반드시 다시 켭니다.**
+5. 앱을 열어 **다른 앱 위에 표시**를 켜고 덱을 고른 다음 오버레이를 시작합니다.
 
-다음 버전부터는 지우지 않고 그대로 덮어 설치하면 됩니다. 설정과 기록도 남습니다.
-
-**English**
-
-1. **[Download the APK](https://github.com/ChosunEngineering/tft-overlay/releases/latest/download/tft-scryer.apk)** on your Android phone. A "not found" page means the first signed release isn't out yet.
-2. Remove any earlier test build or the original TFT Scryer. This fork has its own app ID (`com.chosunengineering.tftoverlay`), so both would run side by side.
-3. Open the file and allow **install from unknown sources** if asked.
-4. If Play Protect warns about it, tap **Install anyway** (normal for apps outside the Play Store). On Samsung phones, **Auto Blocker** may have to be off during the install; turn it back on afterwards.
-5. Open TFT Scryer → **Start Overlay** → launch TFT. Your list appears beside the board; hold its top strip to move it.
-
-Every release is signed with the same key, so updates install over the top. The `tft-scryer-debug-apk` files under Actions are test builds: each one has a different signature and has to be uninstalled before the next.
+파일 이름이 `tft-scryer-test`나 `tft-scryer-debug`인 시험판은 서명이 매번 다릅니다. 시험판을 깔았다면 지우고 설치합니다. `tft-scryer-v…` 파일끼리는 지우지 않고 덮어 설치하면 되고, 설정과 기록도 남습니다.
 
 > Android only — not for PC or iPhone.
 
 ## ✦ Is it safe?
 
-Yes. The full source code is right here. No accounts, no ads, no tracking — everything stays on your phone, and the only network call is checking GitHub for updates. Antivirus warnings on self-signed APKs are a common false positive ([VirusTotal scan](https://www.virustotal.com/gui/file/effaa42fd316d6aa3a2948ee1b0370b176b2a6196d6da846e717dde3ae5f55f0/summary)).
+No accounts, no ads, no tracking. Your deck and settings stay on your phone, and the app's only network call tries to fetch the current set's champion data from GitHub; without it the data inside the app is used.
 
 <br>
 
@@ -80,9 +66,7 @@ Yes. The full source code is right here. No accounts, no ads, no tracking — ev
 
 `❦ · ⋆ · ❦ · ⋆ · ❦ · ⋆ · ❦`
 
-Version history on the **[Releases](https://github.com/ChosunEngineering/tft-overlay/releases)** page
-
-Korean fork of **[RvxDevLV/tft-overlay](https://github.com/RvxDevLV/tft-overlay)** by [@ravriks](https://instagram.com/ravriks) (MIT License — see `LICENSE`). Upstream credit is kept; all update checks and links point to this fork only.
+Korean fork of **[RvxDevLV/tft-overlay](https://github.com/RvxDevLV/tft-overlay)** by [@ravriks](https://instagram.com/ravriks) (MIT License — see `LICENSE`). Upstream credit is kept.
 
 Made by **[@ravriks](https://instagram.com/ravriks)**
 
