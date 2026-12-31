@@ -95,8 +95,23 @@ public final class RemoteData {
             if(tier == null || tier.length() == 0) return false;
         }
         // same rule as the event size row; ints() also rejects non-numeric entries here
-        // instead of letting apply() throw on them at the next launch
-        try{ return positive(ints(size)); }catch(Exception e){ return false; }
+        // instead of letting apply() throw on them at the next launch.
+        // Any extra tier (index 6/7, e.g. Set 19's 7-cost row) that carries champions
+        // must also have a positive bag size, or Pool.remaining would read 0 copies.
+        try{
+            int[] sz = ints(size);
+            return positive(sz) && extraTiersHaveBags(sz, champs);
+        }catch(Exception e){ return false; }
+    }
+
+    /** Extra tiers beyond 1-5 (index 6-7) may be empty; when populated they need a
+     *  positive bag size so a 7-cost champion can be tracked like any other unit. */
+    static boolean extraTiersHaveBags(int[] size, JSONArray champs){
+        for(int c=6;c<champs.length();c++){
+            JSONArray tier = champs.optJSONArray(c);
+            if(tier != null && tier.length() > 0 && (c >= size.length || size[c] <= 0)) return false;
+        }
+        return true;
     }
 
     /** Overlay validated JSON onto SetData. Returns true if applied. Everything is
@@ -153,17 +168,34 @@ public final class RemoteData {
                 Log.w(TAG, "koChamps ignored: " + e.getMessage());
             }
         }
+        // Optional unlockable flags ("unlockable"): same shape as champs, boolean
+        // per champion (true = locked behind a quest at game start). A lookup aid
+        // only — malformed/absent data must never cost users the valid main set.
+        // When absent, keep the previous/bundled table only if the roster is identical.
+        boolean[][] ucc = null;
+        JSONArray ua = o.optJSONArray("unlockable");
+        if(ua != null){
+            try{
+                if(validUnlockJson(ua, cc)) ucc = bools(ua);
+                else Log.w(TAG, "unlockable ignored: shape mismatch");
+            }catch(Exception e){
+                Log.w(TAG, "unlockable ignored: " + e.getMessage());
+            }
+        }
         // the SetData statics outlive the service: restore the standard roster
         // first so a restart while in EVENT mode can't leave the two out of sync
         SetData.applyEventRoster(false);
         // after the event roster (if any) is unwound, the standard KO_CHAMPS is back
         if(kcc == null && parallelKo(SetData.KO_CHAMPS, cc) && sameRoster(SetData.CHAMPS, cc))
             kcc = SetData.KO_CHAMPS;
+        if(ucc == null && parallelUnlock(SetData.UNLOCKABLE, cc) && sameRoster(SetData.CHAMPS, cc))
+            ucc = SetData.UNLOCKABLE;
         SetData.SET_NAME = setName;
         SetData.PATCH    = patch;
         SetData.SIZE     = sz;
         SetData.CHAMPS   = cc;
         SetData.KO_CHAMPS = kcc;
+        SetData.UNLOCKABLE = ucc;
         if(g != null) SetData.GODS = g;
         SetData.EVENT_NAME = evName; SetData.EVENT_SIZE = evSize;
         SetData.EVENT_CHAMPS = evChamps; SetData.EVENT_GODS = evGods;
@@ -186,6 +218,14 @@ public final class RemoteData {
 
     private static boolean parallelKo(String[][] ko, String[][] champs){
         return validKoShape(ko, champs);
+    }
+
+    private static boolean parallelUnlock(boolean[][] u, String[][] champs){
+        if(u == null || champs == null || u.length != champs.length) return false;
+        for(int i = 0; i < champs.length; i++){
+            if(u[i] == null || champs[i] == null || u[i].length != champs[i].length) return false;
+        }
+        return true;
     }
 
     /** True when both rosters name the same champions in the same tiers — the
@@ -217,6 +257,20 @@ public final class RemoteData {
         return true;
     }
 
+    /** Raw-JSON guard for the optional unlockable table: same rows and row
+     *  lengths as champs, every entry a real JSON boolean (0/1/NULL rejected). */
+    static boolean validUnlockJson(JSONArray u, String[][] champs){
+        if(u == null || champs == null || u.length() != champs.length) return false;
+        for(int i = 0; i < champs.length; i++){
+            JSONArray row = u.optJSONArray(i);
+            if(row == null || champs[i] == null || row.length() != champs[i].length) return false;
+            for(int j = 0; j < row.length(); j++){
+                if(!(row.opt(j) instanceof Boolean)) return false;
+            }
+        }
+        return true;
+    }
+
     /** Pool sizes for tiers 1-5 must all be > 0 (pool math divides by them). */
     static boolean positive(int[] size){
         for(int c=1;c<=5;c++) if(c>=size.length || size[c] <= 0) return false;
@@ -238,6 +292,16 @@ public final class RemoteData {
     private static String[][] tiers(JSONArray a) throws Exception {
         String[][] r = new String[a.length()][];
         for(int i=0;i<r.length;i++) r[i] = strings(a.getJSONArray(i));
+        return r;
+    }
+
+    private static boolean[][] bools(JSONArray a) throws Exception {
+        boolean[][] r = new boolean[a.length()][];
+        for(int i=0;i<r.length;i++){
+            JSONArray row = a.getJSONArray(i);
+            r[i] = new boolean[row.length()];
+            for(int j=0;j<r[i].length;j++) r[i][j] = row.getBoolean(j);
+        }
         return r;
     }
 

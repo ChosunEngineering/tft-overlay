@@ -62,5 +62,13 @@ public class PoolMathTest {
         // first 1-cost in the live set roster resolves to cost 1
         String oneCost = SetData.CHAMPS[1].length > 0 ? SetData.CHAMPS[1][0] : null;
         if(oneCost != null) assertEquals(1, Pool.costOf(oneCost));
+        // Set 19: the 7-cost bucket resolves as cost 7, not folded into 5-cost
+        assertEquals(7, Pool.costOf("BaronNashor"));
+        assertEquals(7, Pool.costOf("Rakan"));
+        assertEquals(7, Pool.costOf("Smeech"));
+        assertEquals(7, Pool.costOf("Sona"));
+        // both Akali variants are cost 5
+        assertEquals(5, Pool.costOf("Akali (K/DA)"));
+        assertEquals(5, Pool.costOf("Akali (True Damage)"));
     }
 }

@@ -9,8 +9,9 @@ import java.util.List;
 import static org.junit.Assert.*;
 
 /**
- * PositionAdvisor is pure logic (ThreatData roles + CompAdvisor carry pick),
- * so it runs directly on the JVM with no device or Robolectric needed.
+ * PositionAdvisor is pure logic (ThreatData roles + CompAdvisor carry pick).
+ * With the Set 19 guard (no verified role table yet) the placement map must be
+ * skipped honestly instead of sorting every unit into the backline.
  */
 public class PositionAdvisorTest {
 
@@ -28,56 +29,51 @@ public class PositionAdvisorTest {
         assertFalse(p.hasBoard);
     }
 
-    @Test public void knownRolesSortIntoCorrectLists() {
-        // Leona=FRONT, Caitlyn=BACK, Khazix=FLANK per ThreatData
-        List<String> board = Arrays.asList("Leona", "Caitlyn", "Khazix");
+    @Test public void set19BoardHasNoGuessedRoleLists(){
+        List<String> board = Arrays.asList("Elise", "Leona", "Akali (K/DA)", "Sona");
         PositionAdvisor.Plan p = PositionAdvisor.plan(board, "3-1");
         assertTrue(p.hasBoard);
-        assertTrue(p.frontline.contains("Leona"));
-        assertTrue(p.backline.contains("Caitlyn"));
-        assertTrue(p.flankers.contains("Khazix"));
+        assertFalse("roles are not loaded for Set 19", p.rolesKnown);
+        assertTrue("no guessed frontline", p.frontline.isEmpty());
+        assertTrue("no guessed backline", p.backline.isEmpty());
+        assertTrue("no guessed flankers", p.flankers.isEmpty());
+        assertEquals("no invented carry", "", p.carry);
     }
 
     @Test public void evenRoundCarryGoesBackLeft() {
         // "2-2" → round 2 (even) → BACK-LEFT
-        PositionAdvisor.Plan p = PositionAdvisor.plan(Arrays.asList("Caitlyn"), "2-2");
+        PositionAdvisor.Plan p = PositionAdvisor.plan(Arrays.asList("Ahri"), "2-2");
         assertEquals("BACK-LEFT corner", p.carryCorner);
     }
 
     @Test public void oddRoundCarryGoesBackRight() {
         // "2-3" → round 3 (odd) → BACK-RIGHT
-        PositionAdvisor.Plan p = PositionAdvisor.plan(Arrays.asList("Caitlyn"), "2-3");
+        PositionAdvisor.Plan p = PositionAdvisor.plan(Arrays.asList("Ahri"), "2-3");
         assertEquals("BACK-RIGHT corner", p.carryCorner);
     }
 
     @Test public void emptyStageRoundDefaultsToLeft() {
         // round = 0 (even) → BACK-LEFT
-        PositionAdvisor.Plan p = PositionAdvisor.plan(Arrays.asList("Caitlyn"), "");
+        PositionAdvisor.Plan p = PositionAdvisor.plan(Arrays.asList("Ahri"), "");
         assertEquals("BACK-LEFT corner", p.carryCorner);
     }
 
     @Test public void nullStageRoundDefaultsToLeft() {
-        PositionAdvisor.Plan p = PositionAdvisor.plan(Arrays.asList("Caitlyn"), null);
+        PositionAdvisor.Plan p = PositionAdvisor.plan(Arrays.asList("Ahri"), null);
         assertEquals("BACK-LEFT corner", p.carryCorner);
     }
 
     @Test public void tipsNonEmptyForAnyBoard() {
-        PositionAdvisor.Plan p = PositionAdvisor.plan(Arrays.asList("Caitlyn", "Leona"), "3-1");
+        PositionAdvisor.Plan p = PositionAdvisor.plan(Arrays.asList("Ahri", "Leona"), "3-1");
         assertFalse("at least the carry-corner tip should be present", p.tips.isEmpty());
     }
 
-    @Test public void duplicateChampsDeduped() {
-        // LinkedHashSet dedup in plan() means the same champ listed twice → once in its list
-        PositionAdvisor.Plan p = PositionAdvisor.plan(Arrays.asList("Caitlyn", "Caitlyn"), "3-1");
-        assertEquals(1, p.backline.size());
-        assertEquals("Caitlyn", p.backline.get(0));
-    }
-
-    @Test public void flankerTipMentionsFlankers() {
-        // When flankers are present, a tip should name them
-        PositionAdvisor.Plan p = PositionAdvisor.plan(Arrays.asList("Khazix", "Caitlyn"), "3-1");
-        boolean found = false;
-        for (String tip : p.tips) if (tip.contains("Khazix")) { found = true; break; }
-        assertTrue("flanker tip should name Khazix", found);
+    @Test public void manyChampsOnBoardStaySafe(){
+        List<String> board = Arrays.asList(SetData.CHAMPS[1][0], SetData.CHAMPS[5][0],
+                SetData.CHAMPS[5][1], SetData.CHAMPS[7][0]);
+        PositionAdvisor.Plan p = PositionAdvisor.plan(board, "4-1");
+        assertTrue(p.hasBoard);
+        assertFalse(p.rolesKnown);
+        assertTrue(p.frontline.isEmpty() && p.backline.isEmpty() && p.flankers.isEmpty());
     }
 }

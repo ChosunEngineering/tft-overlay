@@ -25,6 +25,15 @@ import java.util.Map;
  *  falls back to a guess from ChampItemData's role string, then
  *  to BACK (the safe default — better to over-protect a unit
  *  than to feed it to the front).
+ *
+ *  ---- SET 19 "PRISMATIC TOUR": ROLES NOT LOADED (INTENTIONALLY EMPTY) ----
+ *  The Set 18 role map / AoE / AP-AD hints were removed with the Set 19
+ *  roster switch. CDragon publish role/range labels, but mapping those to
+ *  front/back/flank + AoE/AP-AD tags is editorial and no verified Set 19
+ *  table has been checked in. Everything is empty and hasVerifiedRoles() is
+ *  false: PositionAdvisor does NOT pretend every unit is backline — it sets
+ *  rolesKnown=false, skips the placement map and shows the evergreen
+ *  fundamentals plus a concise "roles not loaded" notice.
  * ============================================================
  */
 public final class ThreatData {
@@ -34,45 +43,21 @@ public final class ThreatData {
     public static final String FLANK = "FLANK";
 
     private static final Map<String,String> ROLE = new HashMap<>();
-    private static void r(String champ, String role){ ROLE.put(champ, role); }
-
-    // Keep in sync with SetData.CHAMPS / data/setdata.json when the set changes.
-    static {
-        // ---- Set 18 "Enchanted Wilds": melee FRONT, ranged BACK, assassins/divers FLANK ----
-        r("Alistar",FRONT); r("Amumu",FRONT); r("Brambleback",FRONT); r("Diana",FRONT); r("ElderDragon",FRONT);
-        r("Elise",FRONT); r("Fiddlesticks",FRONT); r("Gnar",FRONT); r("Hecarim",FRONT); r("Kennen",FRONT);
-        r("Kobuko",FRONT); r("Krug",FRONT); r("Leona",FRONT); r("Lillia",FRONT); r("Malphite",FRONT);
-        r("Maokai",FRONT); r("Murkwolf",FRONT); r("Ornn",FRONT); r("Rakan",FRONT); r("Rammus",FRONT);
-        r("RekSai",FRONT); r("Scuttlecrab",FRONT); r("Sejuani",FRONT); r("Sentinel",FRONT); r("Sett",FRONT);
-        r("Shen",FRONT); r("Taric",FRONT); r("Vi",FRONT); r("Warwick",FRONT); r("Yorick",FRONT);
-        r("Ahri",BACK); r("Alune",BACK); r("Aphelios",BACK); r("Ashe",BACK); r("Azir",BACK);
-        r("Caitlyn",BACK); r("Cassiopeia",BACK); r("Cinderling",BACK); r("Draven",BACK); r("Ezreal",BACK);
-        r("Gromp",BACK); r("Ivern",BACK); r("Karma",BACK); r("Kayle",BACK); r("Kogmaw",BACK);
-        r("Leblanc",BACK); r("Lux",BACK); r("MamaBeak",BACK); r("Morgana",BACK); r("Pebbles",BACK);
-        r("Sivir",BACK); r("Soraka",BACK); r("Teemo",BACK); r("Tristana",BACK); r("Varus",BACK);
-        r("Veigar",BACK); r("Xayah",BACK); r("Yunara",BACK); r("Zyra",BACK);
-        r("Akali",FLANK); r("Camille",FLANK); r("Khazix",FLANK); r("MasterYi",FLANK); r("Nidalee",FLANK);
-        r("Rengar",FLANK);
-    }
 
     // ---- threat archetypes (orthogonal to role) — drive counter-positioning ----
-    // HOOK: single-target grab/pull that snipes an isolated carry (don't leave a
-    //       carry alone in a corner). AOE: area magic that punishes clumping
-    //       (spread out). Meta-stable per set, like the roles above.
-    private static final java.util.Set<String> HOOK = new java.util.HashSet<>(java.util.Arrays.asList(
-        ));
-    private static final java.util.Set<String> AOE = new java.util.HashSet<>(java.util.Arrays.asList(
-        "Morgana", "Veigar"));
+    private static final java.util.Set<String> HOOK = new java.util.HashSet<>();
+    private static final java.util.Set<String> AOE  = new java.util.HashSet<>();
+
+    // ---- damage type of the carries — drives defensive itemization (MR vs Armor) ----
+    private static final java.util.Set<String> AP = new java.util.HashSet<>();
+    private static final java.util.Set<String> AD = new java.util.HashSet<>();
+
+    /** True once verified Set 19 positioning roles exist. When false the
+     *  POSITION tab omits the placement map instead of guessing. */
+    public static boolean hasVerifiedRoles(){ return !ROLE.isEmpty(); }
 
     public static boolean isHook(String champ){ return HOOK.contains(champ); }
     public static boolean isAoe(String champ){ return AOE.contains(champ); }
-
-    // ---- damage type of the carries — drives defensive itemization (MR vs Armor) ----
-    // Only damage-dealing carries are classified; enchanters/utility are left blank.
-    private static final java.util.Set<String> AP = new java.util.HashSet<>(java.util.Arrays.asList(
-        "Teemo", "Veigar", "Karma", "Morgana", "Akali", "Diana", "Leblanc"));
-    private static final java.util.Set<String> AD = new java.util.HashSet<>(java.util.Arrays.asList(
-        "Caitlyn", "Xayah", "MasterYi"));
 
     /** "AP", "AD", or "" if the champ isn't a classified damage carry. */
     public static String damageType(String champ){

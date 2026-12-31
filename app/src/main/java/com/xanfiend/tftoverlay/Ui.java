@@ -92,6 +92,23 @@ final class Ui {
         c.setOnClickListener(l); pressFeedback(c);
         return c;
     }
+    // concise "editorial data not loaded yet" notice card. Used when a set switch
+    // removed unverified meta tables (Set 19 builds / augment tiers / roles) so
+    // the UI degrades honestly instead of showing stale advice.
+    void notice(LinearLayout root, String title, String body){
+        LinearLayout card=new LinearLayout(s); card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(box(0xFF1A1400,8,GOLD,2)); card.setPadding(14,12,14,12);
+        LinearLayout.LayoutParams cl=new LinearLayout.LayoutParams(-1,-2); cl.setMargins(0,4,0,10); card.setLayoutParams(cl);
+        TextView t=new TextView(s); t.setText(title);
+        t.setTextColor(GOLD); t.setTextSize(13); t.setTypeface(null,android.graphics.Typeface.BOLD);
+        card.addView(t);
+        if(body!=null && !body.isEmpty()){
+            TextView b=new TextView(s); b.setText(body);
+            b.setTextColor(ASH); b.setTextSize(11); b.setLineSpacing(3,1f); b.setPadding(0,6,0,0);
+            card.addView(b);
+        }
+        root.addView(card);
+    }
     // brief press-down feedback for panel buttons/tabs, without consuming the click
     void pressFeedback(final View v){
         v.setOnTouchListener(new View.OnTouchListener(){

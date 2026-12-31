@@ -83,9 +83,16 @@ public class Pool {
     public int seenCount(String c){ return seen.containsKey(c) ? seen.get(c) : 0; }
     public int remaining(String c){
         int co=costOf(c); if(co==0) return 0;
+        // SIZE is indexed by cost and includes the Set 19 7-cost bag (9 copies).
+        // NOTE: unlockable units only join the shared pool once unlocked; this app
+        // tracks no per-player unlock state, so the cap is the full post-unlock bag
+        // (an unlockable unit's odds are an upper bound before it is unlocked).
         int cap = co < SetData.SIZE.length ? SetData.SIZE[co] : 0;
         return Math.max(0, cap-seenCount(c));
     }
+
+    /** True when the champion is one of the set's unlockable units (Set 19). */
+    public static boolean isUnlockable(String c){ return SetData.isUnlockable(c); }
 
     // ---- opponents contesting ----
     public void addOpp(String champ, int n){

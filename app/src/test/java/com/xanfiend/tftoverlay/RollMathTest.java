@@ -49,4 +49,22 @@ public class RollMathTest {
         assertEquals(0.0, RollMath.hitChances(9, 7, 6, 12, 50, 1)[0], 1e-9);
         assertEquals(-1, RollMath.expectedGoldToFirst(9, 7, 6, 12, 60));
     }
+
+    @Test public void rollableCostsAreOneToFiveOnly(){
+        for(int c = 1; c <= 5; c++) assertTrue("cost "+c+" is rollable", RollMath.isRollableCost(c));
+        assertFalse(RollMath.isRollableCost(0));
+        assertFalse(RollMath.isRollableCost(6));   // no 6-cost tier in Set 19
+        assertFalse(RollMath.isRollableCost(7));   // 7-cost is unlock-only
+    }
+
+    @Test public void sevenCostHasNoShopOddsWhileFiveCostStillRolls(){
+        // Set 19 7-cost (bag 9 each; Sona/BaronNashor/Rakan/Smeech): never rolled
+        double[] p7 = RollMath.hitChances(9, 7, 9, 36, 100, 3);
+        assertEquals(3, p7.length);
+        for(double x : p7) assertEquals(0.0, x, 1e-9);
+        assertEquals(-1, RollMath.expectedGoldToFirst(9, 7, 9, 36, 100));
+        // a normal 5-cost in the 19-unit Set 19 5-cost tier (171 copies) still rolls
+        assertTrue(RollMath.hitChances(9, 5, 9, 171, 100, 1)[0] > 0.0);
+        assertTrue(RollMath.expectedGoldToFirst(9, 5, 9, 171, 100) > 0);
+    }
 }

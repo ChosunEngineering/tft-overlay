@@ -46,6 +46,21 @@ final class BuildsTab {
     void buildBuilds(LinearLayout root){
         svc.ui.addSecHdr(root, Loc.t("⚔ META BUILDS", "⚔ 메타 빌드"), GOLD);
 
+        // Set 19: the Set 18 snapshot was cleared on purpose (no verified Set 19
+        // BIS/carry-tier source yet). Show an honest notice instead of stale advice.
+        if(!ChampItemData.hasAny()){
+            svc.ui.notice(root,
+                Loc.t("Set 19 builds not loaded yet", "Set 19 빌드 데이터 준비 중"),
+                Loc.t("Set 18 builds and tier badges were removed when the roster moved to Set 19, and no verified Set 19 best-in-slot / carry-tier source has been checked in yet. Nothing is shown rather than wrong advice — this tab fills in once verified builds are added.",
+                        "Set 18 빌드·등급은 Set 19 로스터로 넘어오며 제거했습니다. 아직 검증된 Set 19 최적 아이템·캐리 등급 출처가 없어 틀린 추천 대신 표시를 비워 두었습니다. 검증된 빌드가 추가되면 이 탭이 채워집니다."));
+            Button done=new Button(svc); done.setText(Loc.t("DONE", "완료")); done.setAllCaps(false);
+            done.setBackground(svc.ui.box(BLOOD,6,BLOODL,2)); done.setTextColor(BONE); done.setTextSize(15); done.setTypeface(null, android.graphics.Typeface.BOLD);
+            done.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){ svc.itemA=-1; svc.itemB=-1; svc.closePanel(); } });
+            LinearLayout.LayoutParams dl=new LinearLayout.LayoutParams(-1,-2); dl.setMargins(0,14,0,0); done.setLayoutParams(dl);
+            root.addView(done);
+            return;
+        }
+
         TextView intro=new TextView(svc);
         intro.setText(Loc.t("Tap a champion for the items that carry on them this patch.  ✦ = meta itemizer · letter = unit tier (S best).", "챔피언을 탭하면 이번 패치에 좋은 아이템을 보여줍니다.  ✦ = 메타 아이템 보유자 · 알파벳 = 유닛 등급 (S가 최고)."));
         intro.setTextColor(ASH); intro.setTextSize(10); intro.setLineSpacing(2,1f); intro.setPadding(2,0,2,2);
@@ -251,10 +266,11 @@ final class BuildsTab {
     // count area only appears when seen>0, and is a single-tap decrement (no hold)
     void paintChipPair(LinearLayout chip, TextView nameTv, TextView countTv, String name, int cost){
         int seen=svc.pool.seenCount(name);
+        String unlockTag=SetData.isUnlockable(name)?Loc.t(" [U]", " [언락]"):"";
         if(seen>0){
             // active: cost-colored, name on left, tappable count box on right
             chip.setBackground(svc.ui.box(COSTC[cost],6,0xFFFFFFFF,2));
-            nameTv.setText((svc.pool.isHunted(name)?"✦ ":"")+name);
+            nameTv.setText((svc.pool.isHunted(name)?"✦ ":"")+name+unlockTag);
             nameTv.setTextColor(0xFF000000);
             nameTv.setTypeface(null, android.graphics.Typeface.BOLD);
             nameTv.setTextSize(svc.ui.ts(15));
@@ -275,7 +291,7 @@ final class BuildsTab {
         } else {
             // inactive: just the name, full width, tap to +1
             chip.setBackground(svc.ui.box(CARD,6,svc.pool.isHunted(name)?GOLD:EDGE,1));
-            nameTv.setText((svc.pool.isHunted(name)?"✦ ":"")+name);
+            nameTv.setText((svc.pool.isHunted(name)?"✦ ":"")+name+unlockTag);
             nameTv.setTextColor(BONE);
             nameTv.setTypeface(null, android.graphics.Typeface.NORMAL);
             nameTv.setTextSize(15);
@@ -353,6 +369,18 @@ final class BuildsTab {
 
     // AUGMENTS TAB: per-augment tier list + comp priorities + exclusions + mechanics.
     void buildAugments(LinearLayout root){
+        // Set 19: Set 18 S/A/B/C ratings were cleared on purpose (CDragon has no
+        // verified combat-power tier / comp pairing). Show what was scanned and a
+        // concise notice instead of stale ratings.
+        if(!AugmentData.hasTiers()){
+            addMyAugmentsCard(root);
+            svc.ui.addSecHdr(root, Loc.t("AUGMENTS", "증강"), GOLD);
+            svc.ui.notice(root,
+                Loc.t("Set 19 augment tiers not loaded yet", "Set 19 증강 등급 준비 중"),
+                Loc.t("Set 18 S/A/B/C ratings, comp priorities and exclusions were removed for Set 19. CommunityDragon confirms 353 Set 19 augments (names, Korean names, Silver/Gold/Prismatic rarity) but carries no verified combat-power tier or comp pairing, so none are rated here until a verified tier list is added.",
+                        "Set 18 S/A/B/C 등급·덱 우선순위·제외 규칙은 Set 19로 넘어오며 제거했습니다. CommunityDragon에서 Set 19 증강 353종(이름·한국어명·은/금/프리즘 희귀도)은 확인되지만 검증된 전투력 등급과 덱 조합은 없어, 검증된 티어리스트가 반영되기 전까지 등급을 매기지 않습니다."));
+            return;
+        }
         // augment round context banner
         int augStg=svc.pool.getStageNum(), augRnd=svc.pool.getRoundNum();
         boolean isAugRound=(augStg==2&&augRnd==1)||(augStg==3&&augRnd==2)||(augStg==4&&augRnd==2);
@@ -374,24 +402,7 @@ final class BuildsTab {
         lbl.setTextColor(augStale?GOLD:DIM); lbl.setTextSize(9); lbl.setPadding(2,0,0,8); root.addView(lbl);
 
         // ✦ YOUR AUGMENTS — remembered from scans that spotted them on screen
-        java.util.List<String> mine=svc.pool.getMyAugments();
-        if(!mine.isEmpty()){
-            svc.ui.addSecHdr(root, Loc.t("YOUR AUGMENTS  (", "내 증강  (")+mine.size()+")", GOLD);
-            LinearLayout myCard=new LinearLayout(svc); myCard.setOrientation(LinearLayout.VERTICAL);
-            myCard.setBackground(svc.ui.box(CARD,6,GOLD,2)); myCard.setPadding(12,10,12,10);
-            LinearLayout.LayoutParams mcl=new LinearLayout.LayoutParams(-1,-2); mcl.setMargins(0,2,0,10); myCard.setLayoutParams(mcl);
-            for(String a:mine){
-                String tier=""; String comps="";
-                for(AugmentData.AugmentEntry ae:AugmentData.AUGMENTS){
-                    if(ae.name.equals(a)){ tier=ae.tier; comps=ae.comps; break; }
-                }
-                TextView at=new TextView(svc);
-                at.setText((tier.isEmpty()?"":("["+tier+"]  "))+a+(comps.isEmpty()?"":("  ·  "+comps)));
-                at.setTextColor(BONE); at.setTextSize(11); at.setPadding(0,2,0,2);
-                myCard.addView(at);
-            }
-            root.addView(myCard);
-        }
+        addMyAugmentsCard(root);
 
         // ---- tier-grouped augment list ----
         int augVisCount=0; for(AugmentData.AugmentEntry a:AugmentData.AUGMENTS) if(augFilter.isEmpty()||augFilter.equals(a.tier)) augVisCount++;
@@ -509,6 +520,27 @@ final class BuildsTab {
         // fallback principle
         TextView fb=new TextView(svc); fb.setText(AugmentData.FALLBACK);
         fb.setTextColor(DIM); fb.setTextSize(10); fb.setLineSpacing(3,1f); fb.setPadding(2,14,2,2); root.addView(fb);
+    }
+
+    // Scanned augments remembered from OCR (name + rating when a rated table exists).
+    private void addMyAugmentsCard(LinearLayout root){
+        java.util.List<String> mine=svc.pool.getMyAugments();
+        if(mine.isEmpty()) return;
+        svc.ui.addSecHdr(root, Loc.t("YOUR AUGMENTS  (", "내 증강  (")+mine.size()+")", GOLD);
+        LinearLayout myCard=new LinearLayout(svc); myCard.setOrientation(LinearLayout.VERTICAL);
+        myCard.setBackground(svc.ui.box(CARD,6,GOLD,2)); myCard.setPadding(12,10,12,10);
+        LinearLayout.LayoutParams mcl=new LinearLayout.LayoutParams(-1,-2); mcl.setMargins(0,2,0,10); myCard.setLayoutParams(mcl);
+        for(String a:mine){
+            String tier=""; String comps="";
+            for(AugmentData.AugmentEntry ae:AugmentData.AUGMENTS){
+                if(ae.name.equals(a)){ tier=ae.tier; comps=ae.comps; break; }
+            }
+            TextView at=new TextView(svc);
+            at.setText((tier.isEmpty()?"":("["+tier+"]  "))+a+(comps.isEmpty()?"":("  ·  "+comps)));
+            at.setTextColor(BONE); at.setTextSize(11); at.setPadding(0,2,0,2);
+            myCard.addView(at);
+        }
+        root.addView(myCard);
     }
 
     void buildSummary(LinearLayout root){
@@ -656,6 +688,7 @@ final class BuildsTab {
             // facts line: copies left + players contesting
             String line = rem+" / "+poolSize+Loc.t(" left", "장 남음");
             if(players>0) line += "  \u00b7  "+Loc.t(players+(players==1?" player":" players"), "경합 "+players+"명");
+            if(SetData.isUnlockable(name)) line += "  \u00b7  "+Loc.t("unlockable", "언락");
             TextView sub=new TextView(svc); sub.setText(line); sub.setTextColor(ASH); sub.setTextSize(11);
             mid.addView(nm); mid.addView(sub);
 
@@ -668,7 +701,7 @@ final class BuildsTab {
             // ⛧ rolldown forecast: P(finding 1/2/3 copies) spending current gold.
             // Monte Carlo over the real shop process, so the shrinking pool and
             // tier totals are modeled exactly.
-            if(rem>0 && rollGold>=2 && svc.level>=1 && svc.level<=10 && tierTotal[co]>0){
+            if(rem>0 && rollGold>=2 && svc.level>=1 && svc.level<=10 && tierTotal[co]>0 && RollMath.isRollableCost(co)){
                 double[] hc=RollMath.hitChances(svc.level, co, Math.min(rem,tierTotal[co]), tierTotal[co], rollGold, 3);
                 StringBuilder rd=new StringBuilder(Loc.t(rollGold+"g rolldown:", rollGold+"g 리롤:"));
                 rd.append("  ≥1 ").append(Math.round(hc[0]*100)).append("%");
@@ -679,6 +712,12 @@ final class BuildsTab {
                 TextView rdTv=new TextView(svc); rdTv.setText(rd.toString());
                 rdTv.setTextColor(hc[0]>=0.7?GREEN:hc[0]>=0.4?GOLD:ASH); rdTv.setTextSize(10);
                 mid.addView(rdTv);
+            } else if(rem>0 && !RollMath.isRollableCost(co)){
+                // 7-cost (Set 19): unlock-only — normal shop odds never produce it
+                TextView rdTv=new TextView(svc);
+                rdTv.setText(Loc.t("unlock-only — no normal shop odds (appears after unlock)", "언락 전용 — 일반 상점 확률 없음 (언락 시 등장)"));
+                rdTv.setTextColor(ASH); rdTv.setTextSize(10);
+                mid.addView(rdTv);
             }
             card.addView(mid);
 
@@ -687,12 +726,13 @@ final class BuildsTab {
             LinearLayout vbox=new LinearLayout(svc); vbox.setOrientation(LinearLayout.VERTICAL); vbox.setGravity(Gravity.CENTER);
             vbox.setPadding(8,0,8,0);
             double perRoll = rem<=0 ? 0 : svc.rerollChance(name)*100.0;
+            boolean rollable = RollMath.isRollableCost(co);
             TextView pct=new TextView(svc);
-            pct.setText(rem<=0 ? "--" : "~"+roundBand((int)Math.round(perRoll))+"%");
+            pct.setText(rem<=0 ? "--" : (!rollable ? "--" : "~"+roundBand((int)Math.round(perRoll))+"%"));
             // color tells the story at a glance: green = good roll, gold = ok, bone = thin
             pct.setTextColor(rem<=0?DIM:(perRoll>=50?GREEN:perRoll>=25?GOLD:BONE));
             pct.setTextSize(17); pct.setTypeface(null, android.graphics.Typeface.BOLD); pct.setGravity(Gravity.CENTER);
-            TextView pl=new TextView(svc); pl.setText(rem<=0?Loc.t("gone","없음"):Loc.t("per shop","상점당")); pl.setTextColor(ASH); pl.setTextSize(9); pl.setGravity(Gravity.CENTER);
+            TextView pl=new TextView(svc); pl.setText(rem<=0?Loc.t("gone","없음"):(!rollable?Loc.t("unlock only","언락 전용"):Loc.t("per shop","상점당"))); pl.setTextColor(ASH); pl.setTextSize(9); pl.setGravity(Gravity.CENTER);
             vbox.addView(pct); vbox.addView(pl); card.addView(vbox);
 
             TextView minus=new TextView(svc); minus.setText("\u2212"); minus.setTextColor(BLOODL); minus.setTextSize(20); minus.setGravity(Gravity.CENTER);

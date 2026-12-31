@@ -1256,7 +1256,8 @@ private boolean lastTapOk;
         // pinned carry roll-check: hit % at current gold (same math as COACH roll check)
         if(!pinnedName.isEmpty()){
             int pco=Pool.costOf(pinnedName);
-            if(pco>=1 && pco<SetData.CHAMPS.length && SetData.CHAMPS[pco].length>0){
+            // 7-cost units (Set 19) are unlock-only: no normal shop roll odds to show
+            if(pco>=1 && pco<SetData.CHAMPS.length && SetData.CHAMPS[pco].length>0 && RollMath.isRollableCost(pco)){
                 int prem=pool.remaining(pinnedName);
                 int ptier=0; for(String nt:SetData.CHAMPS[pco]) ptier+=pool.remaining(nt);
                 ptier=Math.max(0, ptier-pool.getJunk(pco));
@@ -1527,8 +1528,8 @@ private boolean lastTapOk;
         }
 
         ui.pickRow(root,
-            Loc.ko()?new String[]{"전체","1◈","2◈","3◈","4◈","5◈"}:new String[]{"ALL","1◈","2◈","3◈","4◈","5◈"},
-            new int[]{0,1,2,3,4,5},
+            Loc.ko()?new String[]{"전체","1◈","2◈","3◈","4◈","5◈","7◈"}:new String[]{"ALL","1◈","2◈","3◈","4◈","5◈","7◈"},
+            new int[]{0,1,2,3,4,5,7},
             poolFilter, 10,
             new Ui.PickSetter(){ public void pick(int v){ poolFilter=v; showPanel(); }});
 
@@ -1599,8 +1600,9 @@ private boolean lastTapOk;
             if(poolTraitFilter==null || (tl!=null && tl.contains(poolTraitFilter))) tierList.add(n);
         }
         if(tierList.isEmpty()) continue;
-        int tierLeft=0; for(String n:tierList) tierLeft+=pool.remaining(n);
-        ui.addSecHdr(root, cost+"-COST  ·  "+tierLeft+Loc.t(" left", "장 남음"), COSTC[cost]);
+        int tierLeft=0, unlockCt=0; for(String n:tierList){ tierLeft+=pool.remaining(n); if(SetData.isUnlockable(n)) unlockCt++; }
+        ui.addSecHdr(root, cost+"-COST  ·  "+tierLeft+Loc.t(" left", "장 남음")
+                +(unlockCt>0?Loc.t("  ·  "+unlockCt+" unlockable", "  ·  언락 "+unlockCt):""), COSTC[cost]);
 
             LinearLayout row=null;
             for(int j=0;j<tierList.size();j++){
@@ -2483,6 +2485,13 @@ private boolean lastTapOk;
                 }
                 root.addView(lfRow);
             }
+        } else if(!ChampItemData.hasAny()){
+            // Set 19: no verified meta builds/carry tiers yet — say so instead of
+            // showing stale Set 18 carry advice. Econ/board info below still works.
+            ui.notice(root,
+                Loc.t("Set 19 coach builds not loaded yet", "Set 19 코치 빌드 준비 중"),
+                Loc.t("The Set 18 carry/build table was removed for Set 19, and no verified Set 19 best-in-slot or carry-tier source has been checked in yet. Board and econ advice below still works; recommended carries and items return once verified builds are added.",
+                        "Set 18 캐리·빌드 표는 Set 19로 넘어오며 제거했고, 아직 검증된 Set 19 최적 아이템·캐리 등급 출처가 없습니다. 아래 보드·경제 조언은 그대로 동작하며, 검증된 빌드가 추가되면 추천 캐리와 아이템이 다시 표시됩니다."));
         } else {
             TextView t=new TextView(this);
             t.setText(Loc.t("No marked meta carry on your board yet. Itemize your strongest, least-contested unit and look for a carry to commit to.", "보드에 아직 표시된 메타 캐리가 없습니다. 가장 강하고 경합이 적은 유닛에 아이템을 주고, 확정할 캐리를 찾아보세요."));
@@ -2580,7 +2589,8 @@ private boolean lastTapOk;
         TextView ctx=new TextView(this);
         String stage=pool.getStageRound();
         ctx.setText(Loc.t("lv ", "Lv ")+pool.getLevel()+"  ·  "+pool.getGold()+"g"+(stage.isEmpty()?"":("  ·  "+stage))
-                +Loc.t("  ·  builds: patch ", "  ·  빌드: 패치 ")+ChampItemData.PATCH);
+                +(ChampItemData.hasAny()?Loc.t("  ·  builds: patch ", "  ·  빌드: 패치 ")+ChampItemData.PATCH
+                                        :Loc.t("  ·  builds: not loaded yet", "  ·  빌드: 준비 중")));
         ctx.setTextColor(DIM); ctx.setTextSize(10); ctx.setPadding(2,0,2,4); root.addView(ctx);
     }
 
@@ -2612,11 +2622,21 @@ private boolean lastTapOk;
         }
 
         // ---- front / back / flank lists ----
-        ui.addSecHdr(root, Loc.t("PLACEMENT MAP", "배치도"), GOLD);
-        addPlaceRow(root, Loc.t("BACK", "후열"),  p.backline,  GOLD,  Loc.t("hypercarries + casters, far from melee", "하이퍼캐리 + 캐스터, 근접과 최대한 떨어뜨리기"));
-        addPlaceRow(root, Loc.t("FRONT", "전열"), p.frontline, BLOODL,Loc.t("tanks + bruisers, soak the damage", "탱커 + 브루저, 피해 흡수"));
-        if(!p.flankers.isEmpty())
-            addPlaceRow(root, Loc.t("FLANK", "측면"), p.flankers, GREEN, Loc.t("divers — side/front corner toward their backline", "돌격형 — 상대 후열을 노리는 측면/앞 구석"));
+        if(!p.rolesKnown){
+            // Set 19: no verified front/back/flank table yet — omit the map rather
+            // than sorting every unit into the backline by default.
+            ui.addSecHdr(root, Loc.t("PLACEMENT MAP", "배치도"), GOLD);
+            ui.notice(root,
+                Loc.t("Set 19 positions not loaded yet", "Set 19 배치 역할 준비 중"),
+                Loc.t("The Set 18 front/back/flank role table was removed for Set 19, and no verified role mapping has been added yet. The placement map is hidden rather than guessed — the evergreen positioning rules below still apply.", 
+                        "Set 18 전열/후열/측면 역할표는 Set 19로 넘어오며 제거했고, 아직 검증된 역할 분류가 없습니다. 추측 대신 배치도를 숨겼습니다 — 아래의 범용 배치 원칙은 그대로 적용됩니다."));
+        } else {
+            ui.addSecHdr(root, Loc.t("PLACEMENT MAP", "배치도"), GOLD);
+            addPlaceRow(root, Loc.t("BACK", "후열"),  p.backline,  GOLD,  Loc.t("hypercarries + casters, far from melee", "하이퍼캐리 + 캐스터, 근접과 최대한 떨어뜨리기"));
+            addPlaceRow(root, Loc.t("FRONT", "전열"), p.frontline, BLOODL,Loc.t("tanks + bruisers, soak the damage", "탱커 + 브루저, 피해 흡수"));
+            if(!p.flankers.isEmpty())
+                addPlaceRow(root, Loc.t("FLANK", "측면"), p.flankers, GREEN, Loc.t("divers — side/front corner toward their backline", "돌격형 — 상대 후열을 노리는 측면/앞 구석"));
+        }
 
         // ---- fundamentals checklist ----
         ui.addSecHdr(root, Loc.t("FUNDAMENTALS", "배치 기본 원칙"), GOLD);

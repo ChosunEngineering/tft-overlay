@@ -11,7 +11,7 @@
 [![Download APK](https://img.shields.io/badge/⬇_DOWNLOAD_APK-C1121F?style=for-the-badge&logoColor=white)](https://github.com/ChosunEngineering/tft-overlay/releases/latest/download/tft-scryer.apk)
 
 [![Latest release](https://img.shields.io/github/v/release/ChosunEngineering/tft-overlay?style=flat-square&label=version&color=8B1A1A)](https://github.com/ChosunEngineering/tft-overlay/releases)
-[![Set 18](https://img.shields.io/badge/Set_18-Enchanted_Wilds-4E9E5A?style=flat-square)](#-what-it-does)
+[![Set 19](https://img.shields.io/badge/Set_19-Prismatic_Tour-4E9E5A?style=flat-square)](#-what-it-does)
 [![Android](https://img.shields.io/badge/Android-7%2B-1A1A1A?style=flat-square&logo=android&logoColor=A4C639)](#-install)
 [![Offline](https://img.shields.io/badge/100%25-offline-2E7D32?style=flat-square)](#-is-it-safe)
 

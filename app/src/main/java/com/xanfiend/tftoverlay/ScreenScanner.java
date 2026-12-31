@@ -196,6 +196,15 @@ public class ScreenScanner {
                     }
                 }
             }
+            // same-name variants (Set 19 Akali K/DA vs True Damage): the shared
+            // name alias matches the first variant, so let the trait text decide.
+            if (!r.popupTraits.isEmpty()) {
+                String resolved = SetData.resolveVariantByTraits(r.detectedBoardUnit, r.popupTraits);
+                if (!resolved.equals(r.detectedBoardUnit)) {
+                    log("popup unit (trait context): " + resolved + " from " + r.detectedBoardUnit);
+                    r.detectedBoardUnit = resolved;
+                }
+            }
             log("popup unit: " + r.detectedBoardUnit
                     + (r.popupTraits.isEmpty() ? "" : " traits=" + r.popupTraits));
         } else if (r.detectedPopupBounds != null) {
@@ -709,6 +718,13 @@ public class ScreenScanner {
             }
             if (!r.popupTraits.isEmpty())
                 log("popup traits: " + r.popupTraits + " for " + r.detectedBoardUnit);
+            if (!r.popupTraits.isEmpty()) {
+                String resolved = SetData.resolveVariantByTraits(r.detectedBoardUnit, r.popupTraits);
+                if (!resolved.equals(r.detectedBoardUnit)) {
+                    log("popup unit (trait context): " + resolved + " from " + r.detectedBoardUnit);
+                    r.detectedBoardUnit = resolved;
+                }
+            }
         }
         return r;
     }
@@ -720,6 +736,10 @@ public class ScreenScanner {
     // on every probe (37+ probes per auto-scan, ~60 champions per block).
     private static String[] champNames = null;
     private static String[] champNorms = null;
+    // Base-name norm for same-name roster variants ("Akali (K/DA)" -> "akali"),
+    // parallel to champNames; null for ordinary champions. Lets popup/shop OCR of
+    // the bare name reach the variant row before trait context resolves which one.
+    private static String[] champBaseNorms = null;
     private static String[] champWords = null;
     // Normalized Korean alias per champion (parallel to champNames; null when no
     // Korean table or when it equals the English norm).
@@ -758,6 +778,7 @@ public class ScreenScanner {
     // active roster mid-session (startup swaps happen before first build).
     static synchronized void invalidateRosterCaches() {
         champNames = null; champNorms = null; champWords = null;
+        champBaseNorms = null;
         champWordsLower = null; champWordSplit = null;
         champKoNorms = null; champMatchNames = null; champMatchNorms = null;
         champListCache = null;
@@ -771,14 +792,21 @@ public class ScreenScanner {
         String[] words = new String[names.length];
         String[] wLower = new String[names.length];
         String[][] wSplit = new String[names.length][];
+        String[] baseNorms = new String[names.length];
         for (int i = 0; i < names.length; i++) {
             norms[i] = norm(names[i]);
             words[i] = names[i].replaceAll("([A-Z])", " $1").trim();
             wLower[i] = words[i].toLowerCase();
             wSplit[i] = P_WORD_SEP.split(wLower[i]);
+            String label = SetData.variantLabel(names[i]);
+            if (!label.isEmpty()) {
+                String b = norm(SetData.variantBase(names[i]));
+                if (!b.isEmpty()) baseNorms[i] = b;
+            }
         }
         champNorms = norms; champWords = words;
         champWordsLower = wLower; champWordSplit = wSplit;
+        champBaseNorms = baseNorms;
 
         // Korean aliases ride alongside the English roster only when KO_CHAMPS
         // mirrors CHAMPS row-for-row (RemoteData guarantees the shape; a hand-edited
@@ -802,12 +830,14 @@ public class ScreenScanner {
 
         int extra = 0;
         for (String k : koNorms) if (k != null) extra++;
+        for (String k : baseNorms) if (k != null) extra++;
         String[] mNames = new String[names.length + extra];
         String[] mNorms = new String[names.length + extra];
         int mi = 0;
         for (int i = 0; i < names.length; i++) {
             mNames[mi] = names[i]; mNorms[mi] = norms[i]; mi++;
             if (koNorms[i] != null) { mNames[mi] = names[i]; mNorms[mi] = koNorms[i]; mi++; }
+            if (baseNorms[i] != null) { mNames[mi] = names[i]; mNorms[mi] = baseNorms[i]; mi++; }
         }
         champMatchNames = mNames; champMatchNorms = mNorms;
 
@@ -931,6 +961,8 @@ public class ScreenScanner {
     }
 
     private boolean matchChampEnglishIdx(String ocrNorm, String ocrLower, int i) {
+        // bare base alias of a same-name variant: "Akali" reaches the variant row
+        if (champBaseNorms != null && champBaseNorms[i] != null && ocrNorm.equals(champBaseNorms[i])) return true;
         String tarNorm = champNorms[i];
         if (tarNorm.length() <= 4) return ocrNorm.equals(tarNorm);
         if (ocrNorm.length() < 4) return false;

@@ -5,38 +5,45 @@ import java.util.Arrays;
 import java.util.Collections;
 import static org.junit.Assert.*;
 
-/** Carry build data + the CompAdvisor.recommend logic that reads it. Pure. */
+/** Set 19 guard: the unverified Set 18 meta-build snapshot must stay cleared so
+ *  the BUILDS tab / COACH degrade honestly instead of recommending stale items. */
 public class ChampItemDataTest {
 
-    @Test public void knownCarryHasUsableBuild(){
-        assertTrue(ChampItemData.has("Aphelios"));
-        ChampItemData.Build b = ChampItemData.get("Aphelios");
-        assertNotNull(b);
-        assertTrue("a carry must list items", b.items.length > 0);
-        assertFalse("a carry must name a comp", b.comp.isEmpty());
+    @Test public void set19BuildsAreGuardedEmpty(){
+        assertFalse("no verified Set 19 build table yet", ChampItemData.hasAny());
+        assertTrue(ChampItemData.names().isEmpty());
+        assertEquals("Set 19", ChampItemData.SET_LABEL);
+        assertEquals("", ChampItemData.PATCH);
     }
 
-    @Test public void unknownChampIsNotACarry(){
+    @Test public void noStaleSet18ChampionIsStillACarry(){
+        for(String old : new String[]{"MasterYi","Pebbles","Aphelios","Sivir","Morgana","Teemo","Ahri"}){
+            assertFalse(old+" must not carry a stale Set 18 build", ChampItemData.has(old));
+            assertNull(ChampItemData.get(old));
+            assertEquals("", ChampItemData.tierOf(old));
+        }
         assertFalse(ChampItemData.has("__nobody__"));
         assertNull(ChampItemData.get("__nobody__"));
-        assertEquals("", ChampItemData.tierOf("__nobody__"));
     }
 
-    @Test public void tiersAreValidLabels(){
-        for(String champ : new String[]{"MasterYi","Pebbles","Aphelios","Sivir"}){
-            assertTrue(champ+" must be a known carry", ChampItemData.has(champ));
-            String t = ChampItemData.tierOf(champ);
-            assertTrue("tier '"+t+"' for "+champ+" must be S/A/B/C or empty",
-                Arrays.asList("", "S", "A", "B", "C").contains(t));
+    @Test public void wonkyEditorialFieldsNeverReturnJunk(){
+        // the full Set 19 roster resolves to no build / no tier / no crash
+        for(int c = 1; c < SetData.CHAMPS.length; c++){
+            for(String champ : SetData.CHAMPS[c]){
+                assertFalse(ChampItemData.has(champ));
+                assertNull(ChampItemData.get(champ));
+                assertEquals("", ChampItemData.tierOf(champ));
+            }
         }
     }
 
-    @Test public void recommendBuildsAroundTheCarry(){
-        CompAdvisor.Rec r = CompAdvisor.recommend(Arrays.asList("Aphelios"));
+    @Test public void recommendStillReadsBoardWithoutInventingACarry(){
+        CompAdvisor.Rec r = CompAdvisor.recommend(Arrays.asList("Akali (K/DA)", "Ahri"));
         assertTrue(r.hasBoard);
-        assertEquals("Aphelios", r.carry);
-        assertTrue(r.items.length > 0);
-        assertFalse(r.comp.isEmpty());
+        assertEquals("no carry guessed without verified builds", "", r.carry);
+        assertEquals("", r.comp);
+        assertEquals(0, r.items.length);
+        assertTrue(r.alsoCarries.isEmpty());
     }
 
     @Test public void recommendOnEmptyBoardHasNothing(){
@@ -49,12 +56,5 @@ public class ChampItemDataTest {
         CompAdvisor.Rec r = CompAdvisor.recommend(Arrays.asList("__filler__"));
         assertTrue(r.hasBoard);     // a board was scanned
         assertEquals("", r.carry);  // but no itemizable carry on it
-    }
-
-    @Test public void recommendPicksTheHigherTierCarry(){
-        // Aphelios is S, Sivir is A: the S carry must win, the other is secondary
-        CompAdvisor.Rec r = CompAdvisor.recommend(Arrays.asList("Sivir", "Aphelios"));
-        assertEquals("Aphelios", r.carry);
-        assertTrue("the unchosen carry is a secondary", r.alsoCarries.contains("Sivir"));
     }
 }

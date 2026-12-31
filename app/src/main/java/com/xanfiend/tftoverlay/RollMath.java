@@ -19,6 +19,19 @@ public final class RollMath {
     private static final int ITERATIONS = 3000;
     private static final Random RNG = new Random();
 
+    // Shop rolls only produce costs 1-5 (SetData.ODDS has 5 columns). Set 19 adds
+    // a 7-cost tier (index 7) whose units are unlock-only: an unlocked unit appears
+    // in the next roll's rightmost slot, not through the normal shop odds, so the
+    // roll sim deliberately treats cost 7 as never rollable (0% / -1) and never
+    // reads ODDS column 6. Unlock-state odds modifiers are not simulated — see
+    // SetData.UNLOCKABLE for the honest limitation note.
+    public static final int MAX_SHOP_COST = 5;
+
+    /** True when normal shop rolls can produce this cost tier (1-5). */
+    public static boolean isRollableCost(int cost){
+        return cost >= 1 && cost <= MAX_SHOP_COST && cost <= SetData.ODDS[0].length;
+    }
+
     // Memoized results. The panel rebuilds on every tap and re-runs the sims for
     // every tracked champion, almost always with unchanged inputs — the cache makes
     // those rebuilds O(1) and keeps the displayed odds stable between rebuilds
@@ -46,7 +59,7 @@ public final class RollMath {
     public static double[] hitChances(int level, int cost, int remTarget,
                                       int tierTotal, int gold, int maxCopies){
         double[] out = new double[Math.max(1, maxCopies)];
-        if (level < 1 || level > 10 || cost < 1 || cost > 5) return out;
+        if (level < 1 || level > 10 || !isRollableCost(cost)) return out;
         int rolls = gold / 2;
         if (rolls <= 0 || remTarget <= 0 || tierTotal <= 0) return out;
         int slotPct = SetData.ODDS[level][cost - 1];
@@ -87,7 +100,7 @@ public final class RollMath {
      */
     public static int expectedGoldToFirst(int level, int cost, int remTarget,
                                           int tierTotal, int goldCap){
-        if (level < 1 || level > 10 || cost < 1 || cost > 5) return -1;
+        if (level < 1 || level > 10 || !isRollableCost(cost)) return -1;
         if (remTarget <= 0 || tierTotal <= 0) return -1;
         int slotPct = SetData.ODDS[level][cost - 1];
         if (slotPct <= 0) return -1;

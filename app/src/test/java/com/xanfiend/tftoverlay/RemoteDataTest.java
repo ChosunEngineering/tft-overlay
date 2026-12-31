@@ -197,14 +197,16 @@ public class RemoteDataTest {
     private static void applyKeepingSetData(JSONObject o, Runnable check) throws Exception {
         String name = SetData.SET_NAME; int[] size = SetData.SIZE; String[][] champs = SetData.CHAMPS;
         String[][] ko = SetData.KO_CHAMPS;
+        boolean[][] unlock = SetData.UNLOCKABLE;
         try {
             assertTrue(RemoteData.apply(o));
             check.run();
         } finally {
             SetData.SET_NAME = name; SetData.SIZE = size; SetData.CHAMPS = champs;
-            SetData.KO_CHAMPS = ko;
+            SetData.KO_CHAMPS = ko; SetData.UNLOCKABLE = unlock;
             SetData.EVENT_NAME = null; SetData.EVENT_SIZE = null;
             SetData.EVENT_CHAMPS = null; SetData.EVENT_GODS = null; SetData.EVENT_KO_CHAMPS = null;
+            SetData.EVENT_UNLOCKABLE = null;
         }
     }
 
@@ -247,6 +249,7 @@ public class RemoteDataTest {
     @Test public void missingKoChampsKeepsPreviousTableWhenShapeMatches() throws Exception {
         String name = SetData.SET_NAME; int[] size = SetData.SIZE; String[][] champs = SetData.CHAMPS;
         String[][] ko = SetData.KO_CHAMPS;
+        boolean[][] unlock = SetData.UNLOCKABLE;
         try {
             // Build a full-roster payload with koChamps, apply it, then re-send the
             // same roster without koChamps: the loaded table must survive.
@@ -272,8 +275,9 @@ public class RemoteDataTest {
             assertSame(loaded, SetData.KO_CHAMPS);
         } finally {
             SetData.SET_NAME = name; SetData.SIZE = size; SetData.CHAMPS = champs;
-            SetData.KO_CHAMPS = ko;
+            SetData.KO_CHAMPS = ko; SetData.UNLOCKABLE = unlock;
             SetData.EVENT_CHAMPS = null; SetData.EVENT_KO_CHAMPS = null;
+            SetData.EVENT_UNLOCKABLE = null;
         }
     }
 
@@ -323,5 +327,125 @@ public class RemoteDataTest {
             assertNotNull(SetData.EVENT_CHAMPS);
             assertEquals("TestEvent", SetData.EVENT_NAME);
         });
+    }
+    // ---- Set 19: 7-cost bag rule + optional unlockable table ----
+
+    @Test public void sevenCostTierNeedsPositiveBagSize() throws Exception {
+        JSONObject o = withSevenCost();
+        o.getJSONArray("size").put(7, 0);      // non-empty tier 7 with zero bag
+        assertFalse(RemoteData.validate(o));
+        assertFalse(RemoteData.extraTiersHaveBags(new int[]{0,30,25,18,10,9,0,0},
+                o.getJSONArray("champs")));
+    }
+
+    @Test public void emptySixCostRowWithZeroSizeIsFine() throws Exception {
+        JSONObject o = withSevenCost();
+        assertTrue(RemoteData.extraTiersHaveBags(new int[]{0,30,25,18,10,9,0,9},
+                o.getJSONArray("champs")));
+        assertTrue(RemoteData.validate(o));
+    }
+
+    /** A Set 19-shaped payload: 8 rows (empty 6), 7-cost tier, parallel koChamps + unlockable. */
+    private static JSONObject set19Like() throws Exception {
+        JSONObject o = new JSONObject();
+        o.put("setName", "Set 19 - Prismatic Tour");
+        o.put("patch", "19.2");
+        JSONArray champs = new JSONArray();
+        champs.put(new JSONArray());                          // 0
+        champs.put(new JSONArray().put("Elise"));             // 1
+        champs.put(new JSONArray().put("Ashe"));              // 2
+        champs.put(new JSONArray().put("Tibbers"));           // 3
+        champs.put(new JSONArray().put("Jinx"));              // 4
+        champs.put(new JSONArray().put("Akali (K/DA)").put("Akali (True Damage)")); // 5
+        champs.put(new JSONArray());                          // 6: no 6-cost
+        champs.put(new JSONArray().put("BaronNashor").put("Sona")); // 7
+        o.put("champs", champs);
+        JSONArray sz = new JSONArray();
+        sz.put(0); sz.put(30); sz.put(25); sz.put(18); sz.put(10); sz.put(9); sz.put(0); sz.put(9);
+        o.put("size", sz);
+        JSONArray ko = new JSONArray();
+        ko.put(new JSONArray());
+        ko.put(new JSONArray().put("엘리스"));
+        ko.put(new JSONArray().put("애쉬"));
+        ko.put(new JSONArray().put("티버"));
+        ko.put(new JSONArray().put("징크스"));
+        ko.put(new JSONArray().put("아칼리").put("아칼리"));
+        ko.put(new JSONArray());
+        ko.put(new JSONArray().put("내셔남작").put("소나"));
+        o.put("koChamps", ko);
+        JSONArray u = new JSONArray();
+        u.put(new JSONArray());
+        u.put(new JSONArray().put(false));
+        u.put(new JSONArray().put(true));
+        u.put(new JSONArray().put(true));
+        u.put(new JSONArray().put(true));
+        u.put(new JSONArray().put(true).put(true));
+        u.put(new JSONArray());
+        u.put(new JSONArray().put(true).put(true));
+        o.put("unlockable", u);
+        return o;
+    }
+
+    @Test public void set19ShapedPayloadAppliesRosterKoAndUnlockables() throws Exception {
+        JSONObject o = set19Like();
+        assertTrue(RemoteData.validate(o));
+        applyKeepingSetData(o, () -> {
+            assertEquals("Set 19 - Prismatic Tour", SetData.SET_NAME);
+            assertEquals(8, SetData.CHAMPS.length);
+            assertEquals(0, SetData.CHAMPS[6].length);
+            assertEquals(2, SetData.CHAMPS[7].length);
+            assertEquals("BaronNashor", SetData.CHAMPS[7][0]);
+            assertEquals(9, SetData.SIZE[7]);
+            assertEquals("아칼리", SetData.KO_CHAMPS[5][1]);
+            assertEquals("Akali (True Damage)", SetData.canonicalChamp("Akali (True Damage)"));
+            assertTrue(SetData.isUnlockable("Ashe"));
+            assertTrue(SetData.isUnlockable("BaronNashor"));
+            assertTrue(SetData.isUnlockable("Akali (K/DA)"));
+            assertTrue(SetData.isUnlockable("Jinx"));
+            assertFalse(SetData.isUnlockable("Elise"));
+        });
+    }
+
+    @Test public void malformedUnlockableIsIgnoredNotFatal() throws Exception {
+        JSONObject o = set19Like();
+        // 0/1 is not a JSON boolean -> table ignored, main set still applies
+        o.getJSONArray("unlockable").getJSONArray(1).put(0, 1);
+        assertTrue(RemoteData.validate(o));
+        applyKeepingSetData(o, () -> {
+            assertEquals("Set 19 - Prismatic Tour", SetData.SET_NAME);
+            assertNull("malformed unlockable must be dropped", SetData.UNLOCKABLE);
+            assertEquals("Sona", SetData.canonicalChamp("Sona"));
+        });
+
+        // shape mismatch (short row) is ignored too
+        JSONObject o2 = set19Like();
+        o2.getJSONArray("unlockable").getJSONArray(7).put(new JSONArray().put(true));
+        applyKeepingSetData(o2, () -> {
+            assertEquals("Set 19 - Prismatic Tour", SetData.SET_NAME);
+            assertNull(SetData.UNLOCKABLE);
+        });
+
+        // absent unlockable on a different roster clears the old table
+        JSONObject o3 = valid();
+        applyKeepingSetData(o3, () -> assertNull(SetData.UNLOCKABLE));
+    }
+
+    @Test public void missingUnlockableKeepsPreviousTableWhenRosterMatches() throws Exception {
+        String name = SetData.SET_NAME; int[] size = SetData.SIZE; String[][] champs = SetData.CHAMPS;
+        String[][] ko = SetData.KO_CHAMPS; boolean[][] unlock = SetData.UNLOCKABLE;
+        try {
+            JSONObject withU = set19Like();
+            assertTrue(RemoteData.apply(withU));
+            boolean[][] loaded = SetData.UNLOCKABLE;
+            assertNotNull(loaded);
+            JSONObject noU = set19Like();
+            noU.remove("unlockable");
+            assertTrue(RemoteData.apply(noU));
+            assertSame("same roster keeps the loaded unlockable table", loaded, SetData.UNLOCKABLE);
+        } finally {
+            SetData.SET_NAME = name; SetData.SIZE = size; SetData.CHAMPS = champs;
+            SetData.KO_CHAMPS = ko; SetData.UNLOCKABLE = unlock;
+            SetData.EVENT_CHAMPS = null; SetData.EVENT_KO_CHAMPS = null; SetData.EVENT_UNLOCKABLE = null;
+        }
     }
 }

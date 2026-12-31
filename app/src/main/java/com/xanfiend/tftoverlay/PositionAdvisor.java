@@ -20,6 +20,7 @@ public final class PositionAdvisor {
 
     public static final class Plan {
         public boolean hasBoard = false;
+        public boolean rolesKnown = true;      // false = ThreatData has no verified roles yet (Set 19)
         public String carry = "";              // main carry to protect (may be "")
         public String carryCorner = "";        // human-readable corner for the carry
         public final List<String> backline  = new ArrayList<>(); // back two rows
@@ -34,12 +35,18 @@ public final class PositionAdvisor {
         if(board == null || board.isEmpty()) return p;
         p.hasBoard = true;
 
-        // sort unique units by positioning role
-        for(String name : new LinkedHashSet<>(board)){
-            String role = ThreatData.roleOf(name);
-            if(ThreatData.FRONT.equals(role))      p.frontline.add(name);
-            else if(ThreatData.FLANK.equals(role)) p.flankers.add(name);
-            else                                   p.backline.add(name);
+        // sort unique units by positioning role — only when verified roles exist.
+        // With no role table (e.g. fresh Set 19) every champion would fall back to
+        // BACK and the "placement map" would be wrong advice, so leave the lists
+        // empty and let the UI say roles are not loaded yet.
+        p.rolesKnown = ThreatData.hasVerifiedRoles();
+        if(p.rolesKnown){
+            for(String name : new LinkedHashSet<>(board)){
+                String role = ThreatData.roleOf(name);
+                if(ThreatData.FRONT.equals(role))      p.frontline.add(name);
+                else if(ThreatData.FLANK.equals(role)) p.flankers.add(name);
+                else                                   p.backline.add(name);
+            }
         }
 
         // carry = same pick the COACH tab makes (highest-tier marked carry present)

@@ -158,4 +158,32 @@ public class PoolTest {
         pool.setAccentTheme(2);
         assertEquals(2, new Pool(ApplicationProvider.getApplicationContext()).getAccentTheme());
     }
+
+    @Test public void set19SevenCostTracksWithBagNineAndUnlockFlag(){
+        assertEquals(7, Pool.costOf("Sona"));
+        assertEquals(7, Pool.costOf("BaronNashor"));
+        assertEquals(9, pool.remaining("Sona"));
+        pool.add("Sona", 2);
+        assertEquals(7, pool.remaining("Sona"));
+        assertTrue(Pool.isUnlockable("Sona"));
+        assertTrue(Pool.isUnlockable("BaronNashor"));
+        assertFalse(Pool.isUnlockable("Elise"));
+        // junk/thinning counters accept the 7-cost tier without crashing
+        pool.setJunk(7, 2);
+        assertEquals(2, pool.getJunk(7));
+        pool.resetPool();
+        assertEquals(9, pool.remaining("Sona"));
+    }
+
+    @Test public void bothAkaliVariantsTrackSeparately(){
+        assertEquals(5, Pool.costOf("Akali (K/DA)"));
+        assertEquals(5, Pool.costOf("Akali (True Damage)"));
+        assertEquals(9, pool.remaining("Akali (K/DA)"));
+        assertEquals(9, pool.remaining("Akali (True Damage)"));
+        pool.add("Akali (True Damage)", 1);
+        assertEquals("one variant's copies must not drain the other", 9, pool.remaining("Akali (K/DA)"));
+        assertEquals(8, pool.remaining("Akali (True Damage)"));
+        assertTrue(Pool.isUnlockable("Akali (K/DA)"));
+        assertTrue(Pool.isUnlockable("Akali (True Damage)"));
+    }
 }
