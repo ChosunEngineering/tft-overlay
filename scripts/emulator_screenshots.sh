@@ -3,7 +3,9 @@
 # Run by .github/workflows/emulator-screenshots.yml (adb already connected).
 # Loads sample game data, starts the overlay, opens each tab and screencaps it.
 set -u
-PKG=com.xanfiend.tftoverlay
+PKG=com.chosunengineering.tftoverlay
+# the Java package (namespace) kept its original name, so the class needs its full name
+MAIN=$PKG/com.xanfiend.tftoverlay.MainActivity
 OUT=docs/screenshots
 mkdir -p "$OUT"
 
@@ -80,7 +82,7 @@ PY
 # launch screen, portrait
 adb shell settings put system user_rotation 0
 prefs 0
-adb shell am start -n $PKG/.MainActivity
+adb shell am start -n $MAIN
 sleep 4
 shot launch
 
@@ -113,14 +115,14 @@ i=0
 for name in pool odds guide gold setup builds; do
   adb shell settings put system user_rotation 0
   prefs $i
-  adb shell am start -n $PKG/.MainActivity
+  adb shell am start -n $MAIN
   sleep 4
   tap_text "Start Overlay"          # starts the overlay, app goes to the background
   sleep 4
   tap_sigil                         # opens the panel on the tab saved in the prefs
   sleep 2
   adb shell settings put system user_rotation 1
-  adb shell am start -n $PKG/.MainActivity
+  adb shell am start -n $MAIN
   sleep 5
   shot "tab-$name"
   i=$((i+1))

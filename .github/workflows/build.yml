@@ -56,6 +56,29 @@ jobs:
             echo "has_signing=false" >> "$GITHUB_OUTPUT"
           fi
 
+      # Pull requests get no secrets, so a key made here and thrown away stands in
+      # for the real one. It proves the shrunk release build works and that debug
+      # and release come out with the same signature. These APKs are never uploaded.
+      - name: Check signed builds with a throwaway key
+        if: github.event_name == 'pull_request'
+        run: |
+          export KEYSTORE_FILE="$RUNNER_TEMP/throwaway.keystore" KEY_ALIAS=throwaway
+          export KEYSTORE_PASSWORD="$(openssl rand -hex 16)"
+          export KEY_PASSWORD="$KEYSTORE_PASSWORD"
+          keytool -genkeypair -keystore "$KEYSTORE_FILE" -storetype PKCS12 -alias "$KEY_ALIAS" \
+            -keyalg RSA -keysize 2048 -validity 1 -dname "CN=throwaway" \
+            -storepass:env KEYSTORE_PASSWORD -keypass:env KEY_PASSWORD
+          ./gradlew assembleDebug assembleRelease --no-daemon --stacktrace
+          BT="$ANDROID_HOME/build-tools/34.0.0"
+          for t in debug release; do
+            APK="app/build/outputs/apk/$t/app-$t.apk"
+            "$BT/aapt" dump badging "$APK" | head -1 | tee "$RUNNER_TEMP/$t.id"
+            grep -q "name='com.chosunengineering.tftoverlay'" "$RUNNER_TEMP/$t.id"
+            "$BT/apksigner" verify --print-certs "$APK" | grep 'certificate SHA-256' | tee "$RUNNER_TEMP/$t.cert"
+          done
+          cmp "$RUNNER_TEMP/debug.cert" "$RUNNER_TEMP/release.cert"
+          echo "debug and release share one signature"
+
       - name: Decode keystore
         if: github.event_name != 'pull_request' && steps.signing.outputs.has_signing == 'true'
         env:

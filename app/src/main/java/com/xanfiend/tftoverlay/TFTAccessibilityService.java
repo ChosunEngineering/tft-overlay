@@ -57,6 +57,11 @@ public class TFTAccessibilityService extends AccessibilityService {
         return super.onUnbind(intent);
     }
 
+    /** Window events that are not a real app switch: our own overlay and core system UI. */
+    static boolean isOwnOrSystem(String pkg, String ownPkg){
+        return pkg.equals(ownPkg) || pkg.equals("com.android.systemui") || pkg.equals("android");
+    }
+
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
         try {
@@ -65,7 +70,7 @@ public class TFTAccessibilityService extends AccessibilityService {
                 if(pkg == null) return;
                 String p = pkg.toString();
                 // ignore own overlay windows and core system — not real app switches
-                if(p.equals("com.xanfiend.tftoverlay") || p.equals("com.android.systemui") || p.equals("android")) return;
+                if(isOwnOrSystem(p, getPackageName())) return;
                 if(!p.equals("com.riotgames.league.teamfighttactics")){
                     OverlayService.setOverlayVisible(false);
                     OverlayService.stopHuntIfRunning();   // never auto-tap another app

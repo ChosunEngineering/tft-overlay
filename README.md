@@ -81,11 +81,26 @@ Augment tiers, meta builds and item chart for the current set.
 
 ## ✦ Install
 
-1. **[Download the APK](https://github.com/ChosunEngineering/tft-overlay/releases/latest/download/tft-scryer.apk)** on your Android phone.
-   (This fork has no signed Release published yet — until then grab the debug APK from the latest green **Build APK** run under [Actions](https://github.com/ChosunEngineering/tft-overlay/actions) → artifact `tft-scryer-debug-apk`.)
-2. Open it and allow **install from unknown sources** if asked.
-3. If Play Protect warns about it, tap **Install anyway** (normal for apps outside the Play Store).
-4. Open TFT Scryer → **Start Overlay** → launch TFT. Tap the floating sigil to use it.
+**한국어**
+
+1. 휴대폰에서 **[APK 내려받기](https://github.com/ChosunEngineering/tft-overlay/releases/latest/download/tft-scryer.apk)** 를 누릅니다. 페이지가 없다고 나오면 아직 첫 정식 버전이 올라오기 전입니다.
+2. 예전 시험판이나 원본 TFT Scryer가 깔려 있으면 지웁니다. 이 앱은 ID가 달라 따로 설치되므로, 둘 다 두면 오버레이가 두 개 뜹니다.
+3. 받은 파일을 열고, 물어보면 **출처를 알 수 없는 앱 설치**를 허용합니다.
+4. Play 프로텍트 경고가 뜨면 **세부정보 더보기 → 무시하고 설치**를 누릅니다.
+5. 갤럭시에서 설치 자체가 막히면 **설정 → 보안 및 개인정보 보호 → 보안 위험 자동 차단**을 잠시 끄고 설치한 뒤, **반드시 다시 켭니다.**
+6. TFT Scryer를 열고 화면 안내대로 권한을 켠 다음 오버레이를 시작합니다.
+
+다음 버전부터는 지우지 않고 그대로 덮어 설치하면 됩니다. 설정과 기록도 남습니다.
+
+**English**
+
+1. **[Download the APK](https://github.com/ChosunEngineering/tft-overlay/releases/latest/download/tft-scryer.apk)** on your Android phone. A "not found" page means the first signed release isn't out yet.
+2. Remove any earlier test build or the original TFT Scryer. This fork has its own app ID (`com.chosunengineering.tftoverlay`), so both would run side by side.
+3. Open the file and allow **install from unknown sources** if asked.
+4. If Play Protect warns about it, tap **Install anyway** (normal for apps outside the Play Store). On Samsung phones, **Auto Blocker** may have to be off during the install; turn it back on afterwards.
+5. Open TFT Scryer → **Start Overlay** → launch TFT. Tap the floating sigil to use it.
+
+Every release is signed with the same key, so updates install over the top. The `tft-scryer-debug-apk` files under Actions are test builds: each one has a different signature and has to be uninstalled before the next.
 
 > Android only — not for PC or iPhone.
 
