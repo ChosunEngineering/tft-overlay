@@ -45,9 +45,20 @@ $stopped = $false
 try { Register-TftSigningKey "$dir-other" } catch { $stopped = $true }
 Check ($stopped -and -not (Test-Path "$dir-other")) 'a key registered from another PC is never replaced'
 
-# a real program must receive exactly the value plus a line break, which gh strips
-$OutputEncoding = [Text.Encoding]::ASCII
-$got = 'abc123' | python -c "import sys; print(sys.stdin.buffer.read().rstrip(b'\r\n') == b'abc123')"
-Check ("$got".Trim() -eq 'True') 'piped value arrives unchanged'
+# a real program must receive exactly the value plus a line break, which gh strips,
+# also on a UTF-8 console, where Windows PowerShell 5.1 would put a BOM in front
+Remove-Item Function:gh
+$bin = Join-Path $dir 'bin'
+New-Item -ItemType Directory $bin | Out-Null
+$env:TFT_GOT = Join-Path $dir 'got.bin'
+[IO.File]::WriteAllText("$bin\gh.cmd", "@python -c ""import os,sys; open(os.environ['TFT_GOT'],'wb').write(sys.stdin.buffer.read())""`r`n")
+$env:Path = "$bin;$env:Path"
+foreach ($enc in [Text.Encoding]::UTF8, [Text.Encoding]::GetEncoding(437)) {
+    [Console]::InputEncoding = $enc
+    Set-TftSecret 'X' 'abc123'
+    $hex = [BitConverter]::ToString([IO.File]::ReadAllBytes($env:TFT_GOT))
+    Write-Host "bytes on $($enc.WebName): $hex"
+    Check ($hex -match '^61-62-63-31-32-33(-0D)?(-0A)?$') 'piped value arrives unchanged'
+}
 
 Remove-Item -Recurse -Force $dir

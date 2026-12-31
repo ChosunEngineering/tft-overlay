@@ -67,9 +67,18 @@ function Get-TftSecretNames {
 }
 
 function Set-TftSecret([string]$Name, [string]$Value) {
+    # 콘솔이 UTF-8이면 Windows PowerShell이 값 앞에 안 보이는 글자(BOM)를 붙여 키가 깨집니다.
+    # 보내는 동안만 ASCII로 바꿉니다.
     $OutputEncoding = [Text.Encoding]::ASCII
-    $Value | gh secret set $Name --repo $TftRepo | Out-Host
-    if ($LASTEXITCODE -ne 0) { throw "$Name 등록에 실패했습니다." }
+    $before = [Console]::InputEncoding
+    try {
+        [Console]::InputEncoding = [Text.Encoding]::ASCII
+        $Value | gh secret set $Name --repo $TftRepo | Out-Host
+        $code = $LASTEXITCODE
+    } finally {
+        [Console]::InputEncoding = $before
+    }
+    if ($code -ne 0) { throw "$Name 등록에 실패했습니다." }
 }
 
 function Register-TftSigningKey([string]$Dir) {
