@@ -42,8 +42,8 @@ public class OverlayService extends Service {
     private boolean setupAdvanced = false;
     private boolean iconsToastShown = false; // the icons-unavailable toast pollutes scan OCR — once per session
     private Vibrator vib;
-    // bump this each release so the footer shows the current version
-    static final String APP_VERSION = "v1.99.83";
+    // shown in the footer; comes from app/build.gradle, bump it there
+    static final String APP_VERSION = "v" + BuildConfig.VERSION_NAME;
     // item builder: index of selected components (1-9), -1 = none
     int itemA = -1, itemB = -1;
     boolean[] itemsHeld = new boolean[11]; // my-components multi-select (index 1-10)

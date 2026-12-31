@@ -7,11 +7,17 @@ android {
     compileSdk 34
 
     defaultConfig {
-        applicationId "com.xanfiend.tftoverlay"
+        applicationId "com.chosunengineering.tftoverlay"
         minSdk 24
         targetSdk 34
         versionCode 205
         versionName "1.99.90"
+    }
+
+    // BuildConfig carries the app ID and version above into the code, so the
+    // on-screen version label can never drift from the build.
+    buildFeatures {
+        buildConfig true
     }
 
     // Consistent signing: reads keystore + passwords from environment
@@ -38,7 +44,12 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
         debug {
-            // debug stays as-is for local/unsigned fallback
+            // Signing key available: sign debug with it too, so debug and release
+            // builds install over each other. Without it (forks, pull requests)
+            // debug keeps Gradle's own throwaway debug key.
+            if (signingConfigs.release.storeFile != null) {
+                signingConfig signingConfigs.release
+            }
         }
     }
     lintOptions {
