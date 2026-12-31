@@ -1,0 +1,29 @@
+name: Check signing setup script
+
+# Runs the Windows key setup against a fake GitHub CLI. No secrets, no uploads.
+on:
+  pull_request:
+    paths:
+      - 'scripts/*setup_signing.ps1'
+      - '.github/workflows/signing-setup.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Windows PowerShell 5.1
+        shell: powershell
+        run: ./scripts/test_setup_signing.ps1
+      - name: PowerShell 7
+        shell: pwsh
+        run: ./scripts/test_setup_signing.ps1
+      - name: Tool names exist in winget
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          winget show --id EclipseAdoptium.Temurin.17.JDK --exact --source winget --accept-source-agreements
+          winget show --id GitHub.cli --exact --source winget --accept-source-agreements
