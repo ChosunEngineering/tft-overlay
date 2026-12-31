@@ -124,7 +124,9 @@ public class MainActivity extends Activity {
         root.addView(k.text("TFT Scryer", 27, Kit.TEXT, true), k.wide(8));
         int champs=0; for(String[] c : SetData.CHAMPS) champs+=c.length;
         String set=SetData.SET_NAME.split(" - ")[0];
-        root.addView(k.text(Loc.t(set+", patch "+SetData.PATCH+", "+champs+" champions",
+        boolean test=BuildConfig.VERSION_NAME.endsWith("-test");
+        root.addView(k.text((test?Loc.t("Test build "+BuildConfig.VERSION_NAME.replace("-test","")+", ","시험판 "+BuildConfig.VERSION_NAME.replace("-test","")+", "):"")
+              + Loc.t(set+", patch "+SetData.PATCH+", "+champs+" champions",
                 set.replace("Set ","세트 ")+", 패치 "+SetData.PATCH+", 챔피언 "+champs+"명"), 13.5f, Kit.SUB, false), k.wide(8));
 
         TextView start=k.button(Loc.t("Start the overlay","오버레이 시작"), Kit.MAIN, new View.OnClickListener(){ public void onClick(View v){ startOverlay(-1); }});

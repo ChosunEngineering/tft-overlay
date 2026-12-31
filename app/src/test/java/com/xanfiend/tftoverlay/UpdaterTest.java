@@ -34,6 +34,11 @@ public class UpdaterTest {
         assertFalse(Updater.isNewer("2.0.0", "2.0.0"));
     }
 
+    @Test public void aTestBuildStillSeesTheNextRelease() {
+        assertTrue(Updater.isNewer("1.99.91", "1.99.90-test"));
+        assertFalse(Updater.isNewer("1.99.90", "1.99.90-test"));
+    }
+
     @Test public void patchIncrement() {
         assertTrue(Updater.isNewer("1.99.2", "1.99.1"));
         assertFalse(Updater.isNewer("1.99.1", "1.99.2"));
