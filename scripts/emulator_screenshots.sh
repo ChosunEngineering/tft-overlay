@@ -93,15 +93,23 @@ tap_list(){
 import sys
 from PIL import Image
 im=Image.open('/tmp/s.png').convert('RGB'); w,h=im.size; px=im.load()
-def box(c,x0,x1,y0,y1):
-    p=[(x,y) for y in range(y0,y1,3) for x in range(x0,x1,3) if all(abs(a-b)<4 for a,b in zip(px[x,y],c))]
-    return (min(q[0] for q in p),min(q[1] for q in p),max(q[0] for q in p),max(q[1] for q in p)) if len(p)>200 else None
-r=box((244,247,249),0,w//2,h//4,h)
+near=lambda p,c: all(abs(a-b)<4 for a,b in zip(p,c))
+def block(c,x0,x1,y0,y1,least):
+    # only lines that are filled for a good part of their width, so text doesn't count
+    rows=[]
+    for y in range(y0,y1,2):
+        xs=[x for x in range(x0,x1,3) if near(px[x,y],c)]
+        if len(xs)*3>least: rows.append((y,min(xs),max(xs)))
+        elif rows: break
+    return (rows[0][1],rows[0][0],rows[0][2],rows[-1][0]) if rows else None
+r=block((244,247,249),0,w//2,h//4,h,w//12)
 if r:
-    if sys.argv[1]=='first': print((r[0]+r[2])//2,(r[1]+r[3])//2)
+    # the first row reads as a few strips between its two text lines: start from its top
+    x,y=(r[0]+r[2])//2, r[1]+20
+    if sys.argv[1]=='first': print(x,y)
     else:
-        f=box((42,58,72),r[0],r[2],r[3]+10,h)
-        if f: print(f[0]+(f[2]-f[0])*(1 if sys.argv[1]=='recipes' else 3)//4,(f[1]+f[3])//2)
+        f=block((42,58,72),r[0],r[2],r[3]+10,h,(r[2]-r[0])*7//10)
+        if f: print(f[0]+(f[2]-f[0])*(1 if sys.argv[1]=='recipes' else 3)//4,f[1]+40)
 PY
 )
   if [ -n "$xy" ]; then echo "$1 at $xy"; adb shell input tap $xy; else echo "list not found: $1"; fi

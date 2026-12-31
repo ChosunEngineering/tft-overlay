@@ -33,6 +33,7 @@ final class SideList {
         k=s.kit();
         root=new LinearLayout(s); root.setOrientation(LinearLayout.VERTICAL);
         root.setBackground(k.fill(Kit.BASE,12)); root.setClipToOutline(true);
+        root.setForeground(k.fill(0,12,Kit.LINE));   // an edge, so a dark board doesn't swallow it
         drawn=""; refresh();
         return root;
     }
