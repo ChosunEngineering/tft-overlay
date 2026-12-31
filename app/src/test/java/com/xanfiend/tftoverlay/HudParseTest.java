@@ -42,4 +42,11 @@ public class HudParseTest {
         assertEquals("", HudParse.stage("12-3"));  // word boundary: not a stage
         assertEquals("", HudParse.stage(""));
     }
+
+    @Test public void koreanHudLabelsStillYieldNumbers() {
+        assertEquals(53, HudParse.gold("골드 53", 300));
+        assertEquals("3-2", HudParse.stage("스테이지 3-2"));
+        int need = SetData.XP_TO_NEXT[4];
+        assertArrayEquals(new int[]{3, need}, HudParse.xp("경험치 3/" + need));
+    }
 }

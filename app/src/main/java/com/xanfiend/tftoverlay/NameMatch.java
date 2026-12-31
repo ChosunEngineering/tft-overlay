@@ -16,14 +16,15 @@ import java.util.List;
  */
 public final class NameMatch {
 
-    /* lowercase a-z only — mirrors ScreenScanner.norm() so apostrophes, spaces,
-     * digits and case never block a match (Kai'Sa -> kaisa, Bel'Veth -> belveth). */
+    /* lowercase a-z + Hangul syllables — mirrors ScreenScanner.norm() so apostrophes,
+     * spaces, digits and case never block a match (Kai'Sa -> kaisa,
+     * Bel'Veth -> belveth, 렉'사이 -> 렉사이). */
     public static String norm(String s) {
         if (s == null) return "";
         StringBuilder b = new StringBuilder(s.length());
         for (int i = 0; i < s.length(); i++) {
             char c = Character.toLowerCase(s.charAt(i));
-            if (c >= 'a' && c <= 'z') b.append(c);
+            if ((c >= 'a' && c <= 'z') || (c >= '\uAC00' && c <= '\uD7A3')) b.append(c);
         }
         return b.toString();
     }

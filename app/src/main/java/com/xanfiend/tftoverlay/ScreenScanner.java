@@ -13,7 +13,7 @@ import com.google.mlkit.vision.common.InputImage;
 import com.google.mlkit.vision.text.Text;
 import com.google.mlkit.vision.text.TextRecognition;
 import com.google.mlkit.vision.text.TextRecognizer;
-import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
+import com.google.mlkit.vision.text.korean.KoreanTextRecognizerOptions;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -27,10 +27,12 @@ public class ScreenScanner {
 
     // ML Kit's recognizer is reusable and non-trivial to construct. Building a new
     // one for every probe (37+ per auto-scan) added avoidable latency — cache one.
+    // Korean model (LATIN_AND_KOREAN): reads Hangul plus Latin letters and digits,
+    // so the same client still covers the English names/numbers this overlay parses.
     private static TextRecognizer sharedRecognizer;
     private static synchronized TextRecognizer recognizer(){
         if (sharedRecognizer == null)
-            sharedRecognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+            sharedRecognizer = TextRecognition.getClient(new KoreanTextRecognizerOptions.Builder().build());
         return sharedRecognizer;
     }
 
@@ -708,7 +710,7 @@ public class ScreenScanner {
     }
 
     private static List<String> champListCache = null;
-    // Parallel arrays for the hot path: name, its normalized form (lowercase a-z only),
+    // Parallel arrays for the hot path: name, its normalized form (lowercase a-z + Hangul),
     // and its space-split word form ("TwistedFate" -> "Twisted Fate"). Built once.
     // Avoids recompiling regex and re-normalizing every champion for every OCR block
     // on every probe (37+ probes per auto-scan, ~60 champions per block).
@@ -788,14 +790,16 @@ public class ScreenScanner {
         champNames = names; // assign last: readers gate on champNames != null
     }
 
-    // Lowercase, strip everything but a-z. Allocation-light replacement for
-    // toLowerCase().replaceAll("[^a-z]","") — no Pattern compile per call.
+    // Lowercase, strip everything but a-z and Hangul syllables. Allocation-light
+    // replacement for toLowerCase().replaceAll("[^a-z가-힣]","") — no Pattern compile
+    // per call. Hangul survives so Korean OCR blocks normalize to the same key as a
+    // Korean roster name ("아칼리" stays "아칼리", "렉'사이" -> "렉사이").
     private static String norm(String s) {
         StringBuilder b = new StringBuilder(s.length());
         for (int i = 0; i < s.length(); i++) {
             char c = s.charAt(i);
             if (c >= 'A' && c <= 'Z') c += 32;
-            if (c >= 'a' && c <= 'z') b.append(c);
+            if ((c >= 'a' && c <= 'z') || (c >= '\uAC00' && c <= '\uD7A3')) b.append(c);
         }
         return b.toString();
     }

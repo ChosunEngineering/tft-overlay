@@ -57,8 +57,10 @@ android {
 
 dependencies {
     implementation 'androidx.appcompat:appcompat:1.6.1'
-    // Bundled ML Kit — model lives in the APK (~4 MB), no network needed at runtime
-    implementation 'com.google.mlkit:text-recognition:16.0.1'
+    // Bundled ML Kit — Korean model (LATIN_AND_KOREAN: the artifact ships both the
+    // Korean and Latin models, ~4 MB in the APK, no network needed at runtime). It
+    // replaces the Latin-only recognizer: Hangul, Latin names and digits in one client.
+    implementation 'com.google.mlkit:text-recognition-korean:16.0.1'
     // JVM unit tests for the pure logic (no Android framework calls) — run in CI
     testImplementation 'junit:junit:4.13.2'
     // Robolectric: lets unit tests run real Android framework classes (e.g. Pool's

@@ -20,6 +20,21 @@ public class NameMatchTest {
         assertEquals("aurelionsol", NameMatch.norm("Aurelion Sol 2"));
     }
 
+    // ---- norm: Hangul survives (Korean client roster) ----
+    @Test public void normPreservesHangul() {
+        assertEquals("아칼리", NameMatch.norm("아칼리"));
+        assertEquals("렉사이", NameMatch.norm("렉'사이"));
+        assertEquals("카이사", NameMatch.norm("카이사 2"));      // digits still stripped
+        assertEquals("kaisa", NameMatch.norm("Kai'Sa"));       // Latin unchanged
+    }
+
+    // ---- bestMatch: Korean names match after normalization ----
+    @Test public void koreanNamesMatch() {
+        List<String> ko = Arrays.asList("아칼리", "렉사이", "코부코");
+        assertEquals("아칼리", NameMatch.bestMatch("아칼리", ko));
+        assertEquals("렉사이", NameMatch.bestMatch("렉 사이", ko));   // space-insensitive
+    }
+
     // ---- editDistance ----
     @Test public void editDistanceBasics() {
         assertEquals(0, NameMatch.editDistance("jhin", "jhin"));

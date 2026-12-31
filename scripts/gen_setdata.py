@@ -10,12 +10,18 @@ Two modes:
       size row, and a setName. Run this before committing — a payload that
       fails here would be rejected by the app and silently keep stale data.
 
-  gen_setdata.py --from-cdragon
+  gen_setdata.py --from-cdragon [--lang en_us|ko_kr]
       Rebuild the champ table from CommunityDragon's TFT data (same source and
       set-picking heuristic as the old icon fetcher), preserving the existing
       setName / patch / size / gods unless you edit them. CDragon does NOT
       publish pool-bag sizes or the set's god list, so those are carried over
       from the current file — eyeball them against the patch notes.
+
+      --lang ko_kr also fetches CommunityDragon's ko_kr.json and adds a
+      "koChamps" table: Korean names aligned index-for-index with "champs",
+      matched through CDragon's stable apiName (DA_18_RekSai -> "렉사이").
+      "champs" stays the canonical English table, and older app builds simply
+      ignore the extra field (RemoteData.validate tolerates unknown keys).
 
 Run --from-cdragon only where CDragon is reachable, then --validate the result.
 """
@@ -30,10 +36,29 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "data/setdata.json"
 SETDATA = ROOT / "app/src/main/java/com/xanfiend/tftoverlay/SetData.java"
 CDRAGON = "https://raw.communitydragon.org/latest"
+# Hangul syllables (U+AC00-U+D7A3) must survive normalization: the Korean client
+# shows "아칼리" where the English client shows "Akali".
+HANGUL = "\uac00-\ud7a3"
 
 
 def norm(name) -> str:
-    return re.sub(r"[^a-z0-9]", "", (name or "").lower())
+    """Matching key: lowercase ASCII alphanumerics + Hangul syllables."""
+    return re.sub(rf"[^a-z0-9{HANGUL}]", "", (name or "").lower())
+
+
+def clean_name(name) -> str:
+    """Champ-table display name: strip spaces/punctuation, keep case and Hangul."""
+    return re.sub(rf"[^A-Za-z0-9{HANGUL}]", "", name or "")
+
+
+def normalize_lang(lang) -> str:
+    """Map a --lang tag to a CommunityDragon file stem (en_us | ko_kr)."""
+    l = (lang or "en_us").strip().lower().replace("-", "_")
+    if l in ("en", "en_us"):
+        return "en_us"
+    if l in ("ko", "ko_kr"):
+        return "ko_kr"
+    raise ValueError(f"unsupported language '{lang}' (use en_us or ko_kr)")
 
 
 def fetch(url: str) -> bytes:
@@ -49,7 +74,86 @@ def setdata_champs() -> list[str]:
     m = re.search(r"CHAMPS\s*=\s*\{(.*?)\n\s*\};", src, re.S)
     if not m:
         sys.exit("could not find CHAMPS block in SetData.java")
-    return re.findall(r'"([A-Za-z0-9]+)"', m.group(1))
+    return re.findall(rf'"([A-Za-z0-9{HANGUL}]+)"', m.group(1))
+
+
+def _valid_cost(c) -> bool:
+    cost = c.get("cost") if isinstance(c, dict) else None
+    return isinstance(cost, int) and not isinstance(cost, bool) and 1 <= cost <= 5
+
+
+def select_champs(champions) -> list[list[dict]]:
+    """Pick the playable champion entries of a CDragon set into the 6-row table
+    (index 0 unused): cost 1-5, non-empty name, ONE entry per champion name.
+    CDragon lists form/role variants as separate entries with the same name
+    (DA_18_Akali_AD / DA_18_Akali_AP, DA_Lux18_Base / DA_Lux18_Coven ...); a
+    roster with the same champion twice would double-count its pool copies.
+    Duplicates collapse to the lexicographically first apiName, and each cost
+    row is sorted by clean English name so en/ko rows line up by index."""
+    chosen: dict[str, dict] = {}
+    for c in champions or []:
+        if not isinstance(c, dict):
+            continue
+        name = clean_name(c.get("name", ""))
+        if not name or not _valid_cost(c):
+            continue
+        key = norm(name)
+        prev = chosen.get(key)
+        if prev is None or (c.get("apiName") or "") < (prev.get("apiName") or ""):
+            chosen[key] = c
+    tiers: list[list[dict]] = [[] for _ in range(6)]
+    for c in chosen.values():
+        tiers[c["cost"]].append(c)
+    for t in tiers:
+        t.sort(key=lambda c: clean_name(c.get("name", "")))
+    return tiers
+
+
+def build_tiers(champions) -> list[list[str]]:
+    """Group CDragon champion dicts into the 6-row table (index 0 unused).
+    Uses clean_name so Hangul names (ko_kr) are kept instead of being stripped;
+    every cost row is sorted."""
+    return [[clean_name(c.get("name", "")) for c in row] for row in select_champs(champions)]
+
+
+def ko_tiers_from(en_champs, ko_champs) -> list[list[str]]:
+    """Korean name rows parallel to build_tiers(en_champs): both come from the
+    same select_champs() rows and are matched through apiName (the locale-stable
+    key), so index i in a Korean row is the same champion as index i in the
+    English row. A champion missing from the Korean file falls back to its
+    English name so the two tables always keep the same shape."""
+    ko_by_api = {}
+    for c in ko_champs or []:
+        if not isinstance(c, dict):
+            continue
+        api = c.get("apiName")
+        ko = clean_name(c.get("name", ""))
+        if api and ko:
+            ko_by_api[api] = ko
+    out: list[list[str]] = [[] for _ in range(6)]
+    for cost, row in enumerate(select_champs(en_champs)):
+        out[cost] = [ko_by_api.get(c.get("apiName"), clean_name(c.get("name", ""))) for c in row]
+    return out
+
+
+def pick_localized_set(sets, key, en_champs):
+    """Pick the ko_kr counterpart of the English set: the same set key when the
+    localized file has it (and it carries champions), otherwise the set sharing
+    the most apiNames with the English champions. None when nothing overlaps."""
+    if isinstance(sets, dict) and key in sets:
+        s = sets[key]
+        if isinstance(s, dict) and s.get("champions"):
+            return s
+    want = {c.get("apiName") for c in (en_champs or []) if isinstance(c, dict) and c.get("apiName")}
+    best, best_n = None, 0
+    for s in (sets or {}).values():
+        if not isinstance(s, dict):
+            continue
+        got = {c.get("apiName") for c in s.get("champions", []) if isinstance(c, dict) and c.get("apiName")}
+        n = len(got & want)
+        if n > best_n:
+            best, best_n = s, n
+    return best
 
 
 def _is_pos_int(n) -> bool:
@@ -76,6 +180,22 @@ def validate(doc: dict) -> list[str]:
         errs.append("size must be an array as long as champs (index 0 + one entry per cost tier)")
     elif not all(_is_pos_int(n) for n in size[1:6]):
         errs.append("size[1..5] must be positive integers (the app rejects the file otherwise)")
+
+    # Optional Korean lookup table: same shape as champs, one Korean (or fallback
+    # English) name per English entry so index i maps to the same champion.
+    kc = doc.get("koChamps")
+    if kc is not None:
+        if not isinstance(kc, list) or not isinstance(champs, list) or len(kc) != len(champs):
+            errs.append("koChamps must be an array as long as champs (index 0 + one row per cost tier)")
+        else:
+            for i, row in enumerate(kc):
+                base = champs[i] if isinstance(champs[i], list) else None
+                if not isinstance(row, list):
+                    errs.append(f"koChamps[{i}] must be an array")
+                elif base is not None and len(row) != len(base):
+                    errs.append(f"koChamps[{i}] must have the same length as champs[{i}]")
+                elif any(not isinstance(n, str) or not n.strip() for n in row):
+                    errs.append(f"koChamps[{i}] entries must be non-empty strings")
 
     # The app silently DROPS a bad event block and keeps the main set; report it here instead.
     ev = doc.get("event")
@@ -111,7 +231,8 @@ def do_validate() -> None:
     print(f"OK: {doc['setName']} — {total} champions, sizes {doc['size'][1:]}")
 
 
-def do_generate() -> None:
+def do_generate(lang: str = "en_us") -> None:
+    lang = normalize_lang(lang)
     prev = json.loads(OUT.read_text()) if OUT.exists() else {}
     want = {norm(c) for c in setdata_champs()}
 
@@ -130,17 +251,8 @@ def do_generate() -> None:
     if best_score < len(want) // 2:
         sys.exit(f"weak match ({best_score}/{len(want)}) — current set likely not on CDN yet")
 
-    # group by cost into the 6-row table (index 0 unused)
-    tiers: list[list[str]] = [[] for _ in range(6)]
-    for c in best_set.get("champions", []):
-        cost = c.get("cost")
-        name = re.sub(r"[^A-Za-z0-9]", "", c.get("name", "") or "")
-        if not name or not isinstance(cost, int) or not (1 <= cost <= 5):
-            continue
-        tiers[cost].append(name)
-    for t in tiers:
-        t.sort()
-
+    en_champs = best_set.get("champions", [])
+    tiers = build_tiers(en_champs)
     doc = {
         "version": 1,
         "setName": prev.get("setName") or best_set.get("name") or best_key,
@@ -150,26 +262,47 @@ def do_generate() -> None:
         "gods": prev.get("gods", []),
         "champs": tiers,
     }
+
+    if lang == "ko_kr":
+        ko = json.loads(fetch(f"{CDRAGON}/cdragon/tft/ko_kr.json"))
+        ko_set = pick_localized_set(ko.get("sets", {}), best_key, en_champs)
+        if ko_set is None:
+            sys.exit("ko_kr data has no matching set for the picked cdragon set")
+        doc["koChamps"] = ko_tiers_from(en_champs, ko_set.get("champions", []))
+        ktotal = sum(len(r) for r in doc["koChamps"])
+        print(f"ko_kr: {ko_set.get('name')} — {ktotal} Korean names in koChamps")
+
     errs = validate(doc)
     if errs:
         print("generated doc is INVALID — not writing:")
         for e in errs:
             print("  - " + e)
         sys.exit(1)
-    OUT.write_text(json.dumps(doc, indent=2) + "\n")
+    OUT.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n")
     total = sum(len(t) for t in tiers)
     print(f"wrote {OUT} — {total} champions across 5 tiers")
     print("NOTE: verify size[] (pool bags) and gods[] against the patch notes")
 
 
 def main() -> None:
-    mode = sys.argv[1] if len(sys.argv) > 1 else "--validate"
+    args = sys.argv[1:]
+    mode = args[0] if args else "--validate"
     if mode == "--from-cdragon":
-        do_generate()
+        lang = "en_us"
+        rest = args[1:]
+        if rest:
+            if len(rest) == 2 and rest[0] == "--lang":
+                try:
+                    lang = normalize_lang(rest[1])
+                except ValueError as e:
+                    sys.exit(str(e))
+            else:
+                sys.exit("usage: gen_setdata.py [--validate | --from-cdragon [--lang en_us|ko_kr]]")
+        do_generate(lang)
     elif mode == "--validate":
         do_validate()
     else:
-        sys.exit("usage: gen_setdata.py [--validate | --from-cdragon]")
+        sys.exit("usage: gen_setdata.py [--validate | --from-cdragon [--lang en_us|ko_kr]]")
 
 
 if __name__ == "__main__":
