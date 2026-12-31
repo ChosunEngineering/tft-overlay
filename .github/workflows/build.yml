@@ -92,6 +92,7 @@ jobs:
         run: |
           . scripts/signing_env.sh
           ./gradlew assembleRelease --no-daemon --stacktrace
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk | grep 'SHA-256'
 
       - name: Build debug APK (signing secrets not configured)
         if: github.event_name != 'pull_request' && steps.signing.outputs.has_signing != 'true'
@@ -126,16 +127,18 @@ jobs:
           path: tft-scryer-debug.apk
           if-no-files-found: error
 
+      # Only main publishes. Running this workflow by hand on another branch gives a
+      # signed APK as an artifact and leaves the public Release alone.
       # publishing replaces tft-scryer.apk and resets its count, so save the counts first
       - name: Log download counts
-        if: github.event_name != 'pull_request' && steps.signing.outputs.has_signing == 'true'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.signing.outputs.has_signing == 'true'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/log_downloads.sh
 
       - name: Publish to Release
-        if: github.event_name != 'pull_request' && steps.signing.outputs.has_signing == 'true'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.signing.outputs.has_signing == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
@@ -149,7 +152,7 @@ jobs:
             Download **tft-scryer.apk** below, install on Android (allow unknown sources), grant overlay permission, and scout.
 
       - name: Remove older APKs from the release
-        if: github.event_name != 'pull_request' && steps.signing.outputs.has_signing == 'true'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.signing.outputs.has_signing == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
