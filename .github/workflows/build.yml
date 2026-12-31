@@ -101,7 +101,9 @@ jobs:
       - name: Rename APK
         if: github.event_name != 'pull_request' && steps.signing.outputs.has_signing == 'true'
         run: |
-          VERSION=$(grep 'versionName' app/build.gradle | sed 's/.*"\(.*\)".*/\1/')
+          # read it from the APK itself, so nothing else in build.gradle can confuse it
+          VERSION=$("$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging app/build/outputs/apk/release/app-release.apk | sed -n "s/^package:.* versionName='\([^']*\)'.*/\1/p")
+          [[ "$VERSION" =~ ^[0-9.]+$ ]]
           cp app/build/outputs/apk/release/app-release.apk tft-scryer-v${VERSION}.apk
           cp tft-scryer-v${VERSION}.apk tft-scryer.apk
           echo "APK_VERSION=${VERSION}" >> $GITHUB_ENV
