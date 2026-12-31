@@ -29,12 +29,14 @@ import java.util.List;
 public class OverlayService extends Service {
     WindowManager wm;
     private View button;
-    private View glowView;
-    private android.animation.ValueAnimator glowAnim;
     View panel;
     Pool pool;
     int level = 8; // loaded from pool in onCreate
-    int mode = 0; // 0 = scout grid, 1 = summary
+    // which panel tab is open. 0-5 are the live tools, 10+ the pages that never
+    // look at the game.
+    int mode = TAB_DECK;
+    static final int TAB_DECK=10, TAB_ITEMS=11, TAB_TRAITS=12, TAB_HELP=13, TAB_SETTINGS=14;
+    static final int LIVE_POOL=0, LIVE_ODDS=1, LIVE_COACH=2, LIVE_GOLD=3, LIVE_SETUP=4, LIVE_BUILDS=5;
     private int lastBuiltMode = -1; // tab the panel last rendered, for scroll-to-top on switch
     // SETUP progressive disclosure: first-time users see only the setup path
     // (permissions + scan test); the ~17 tuning/calibration sections stay behind
@@ -45,8 +47,6 @@ public class OverlayService extends Service {
     // shown in the footer; comes from app/build.gradle, bump it there
     static final String APP_VERSION = "v" + BuildConfig.VERSION_NAME;
     // item builder: index of selected components (1-9), -1 = none
-    int itemA = -1, itemB = -1;
-    boolean[] itemsHeld = new boolean[11]; // my-components multi-select (index 1-10)
     // one-step undo for the pool grid: the inverse of the last mark + a label.
     // null when there's nothing to undo. Cleared on reset and panel-close.
     Runnable undoAction = null;
@@ -68,21 +68,10 @@ public class OverlayService extends Service {
 
     // Shop odds live in SetData so set updates stay one-file
     private static final int[][] ODDS = SetData.ODDS;
-    static final int VOID=0xF20B0709,
-        BONE=0xFFE0D5C0, ASH=0xFF7A6B60, CARD=0xFF16100F, EDGE=0xFF3A2024,
-        GOLD=0xFFC9A227, GREEN=0xFF5FA046, DIM=0xFF564044;
-    // primary accent (button bg + bright highlight/sigil) — themeable, set from
-    // the saved preset in onCreate before anything is drawn. Default = blood.
-    static int BLOOD=0xFF8B1A1A, BLOODL=0xFFC1121F;
-    // accent presets: {dark button bg, bright highlight}. Index 0 = blood (default).
-    static final int[][] THEMES = {
-        {0xFF8B1A1A, 0xFFC1121F},  // 0 Blood   (default)
-        {0xFF4A1A6B, 0xFF9B4DE0},  // 1 Void    (violet)
-        {0xFF0E4D4A, 0xFF1FB8A8},  // 2 Abyss   (teal)
-        {0xFF8B4A0A, 0xFFE0851F},  // 3 Ember   (amber)
-    };
-    static final String[] THEME_NAMES = {"blood","void","abyss","ember"};
-    static final int[] COSTC={0,0xFF9AA4B0,0xFF4E9E5A,0xFF3B82C4,0xFFB565D8,0xFFE0A93A,0xFF808080,0xFFD4AF37};
+    // Older panel code uses these names; the values come from Kit so every screen matches.
+    static final int VOID=Kit.BASE, BONE=Kit.TEXT, ASH=Kit.SUB, CARD=Kit.RAISED, EDGE=Kit.LINE,
+        GOLD=0xFFE4EBF0, GREEN=Kit.GOOD, DIM=0xFFA9B8C3, BLOOD=0xFF4A6475, BLOODL=0xFFAFC2CF;
+    static final int[] COSTC=Kit.COST;
 
     // chip references so we can update the count badge in place without rebuilding
     private TextView[] chipViews;
@@ -115,11 +104,6 @@ public class OverlayService extends Service {
 
     // hold-to-repeat gold buttons
     private final android.os.Handler goldHandler = new android.os.Handler();
-    // auto-dim: fade the sigil to near-invisible after this many ms of no touch
-    private static final int  DIM_DELAY_MS = 8000;
-    private static final float DIM_ALPHA   = 0.18f;
-    private final android.os.Handler dimHandler = new android.os.Handler();
-    private Runnable dimRunnable = null;
     // panel auto-dismiss: close the panel after the configured timeout so it
     // never stays up through an entire planning phase without user interaction
     private final android.os.Handler panelDismissHandler = new android.os.Handler();
@@ -135,7 +119,6 @@ public class OverlayService extends Service {
     WindowManager.LayoutParams hudGoldLp, hudXpLp;
     private final android.os.Handler hudHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private Runnable hudTick;
-    private android.animation.ValueAnimator hudGoldGlowAnim, hudXpGlowAnim;
     // panel layout params promoted for flash-free in-place refresh
     private WindowManager.LayoutParams panelLp;
     // screen scanning — result delivered from ScanPermActivity via static callbacks
@@ -144,12 +127,14 @@ public class OverlayService extends Service {
     private static OverlayService _instance;
     BuildsTab buildsTab;
     Ui ui;
+    private SettingsTab settingsTab;
     private GoldWatch goldWatch;
     private FastScan fastScan;
-    private ItemsTab itemsTab;
-
-    // floating button label (scan progress, hunt status)
-    private TextView btnLabel;
+    Reference reference;
+    Deck deck; DeckPage deckPage;
+    private SideList side;
+    private Kit kit;
+    private int helpPart = 0;   // help tab: 0 = early game, 1 = positioning, 2 = augments
 
     // main-thread handler for scan, hunt and tap timers
     final android.os.Handler boardHandler = new android.os.Handler(android.os.Looper.getMainLooper());
@@ -241,7 +226,7 @@ private boolean lastTapOk;
     private View gridAdjustView = null;
 
     private final Runnable shotHiddenWatchdog = new Runnable(){ public void run(){ setOverlayShotHidden(false); }};
-    private boolean setupShowAll = false; // SETUP tab: advanced sections folded away by default
+    boolean setupShowAll = false; // SETUP tab: advanced sections folded away by default
     private static final String[] GAME_MODES = {"STANDARD","HYPER ROLL","DOUBLE UP","TOCKER'S","EVENT"};
 
     // auto-tap board scan: dispatches gestures to each hex, OCRs popup — no templates needed
@@ -348,26 +333,37 @@ private boolean lastTapOk;
         ui=new Ui(this);
         goldWatch=new GoldWatch(this);
         fastScan=new FastScan(this);
-        itemsTab=new ItemsTab(this);
         goForeground(); // keep the process alive so the accessibility service isn't killed with it
         RemoteData.loadCachedOrBundled(this); // overlay synced set data before anything reads it
         pool = new Pool(this);
         // saved mode = EVENT → swap to the event roster before anything reads
         // SetData (falls back to standard silently when no event data is cached)
         if(pool.getGameMode()==4 && !SetData.applyEventRoster(true)) pool.setGameMode(0);
-        applyTheme();   // set the accent colors before the button/panel are built
+        Reference.Host host=deckHost();
+        reference=new Reference(host);
+        deck=new Deck(this);
+        deckPage=new DeckPage(host, deck, false);
+        side=new SideList(this);
+        settingsTab=new SettingsTab(this);
         level = pool.getLevel();
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         vib = (Vibrator) getSystemService(VIBRATOR_SERVICE);
         addButton();
-        if(pool.getHudEnabled()) addHud();
-        if(pool.getGoldWatch()) goldWatch.startGoldWatch();
+        applyLiveTools();
         new Thread(new Runnable(){ public void run(){ ChampionTemplates.load(OverlayService.this); }}).start();
     }
     @Override public int onStartCommand(Intent i, int f, int id){
         goForeground(); // also covers a START_STICKY restart by the system
+        // the app's own screen may have changed the deck or a setting while we were running
+        deck=new Deck(this); deckPage=new DeckPage(deckHost(), deck, false);
+        kit=null; rebuildList(); applyLiveTools();
+        int tab=i==null ? -1 : i.getIntExtra(EXTRA_TAB, -1);
+        if(tab>=0) openPanel(tab); else closePanel();
         return START_STICKY;
     }
+
+    /** Start intent extra: which panel tab to open right away. */
+    static final String EXTRA_TAB = "tab";
 
     private static final String NOTIF_CHANNEL = "tft_scryer_overlay";
     private static final int NOTIF_ID = 0x5C27; // "SCRY"
@@ -386,9 +382,9 @@ private boolean lastTapOk;
                         (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
                 if(nm!=null && nm.getNotificationChannel(NOTIF_CHANNEL)==null){
                     android.app.NotificationChannel ch=new android.app.NotificationChannel(
-                            NOTIF_CHANNEL, "Overlay running",
+                            NOTIF_CHANNEL, Loc.t("Overlay running","오버레이 켜짐"),
                             android.app.NotificationManager.IMPORTANCE_LOW);
-                    ch.setDescription("Keeps the TFT Scryer overlay and silent scan alive.");
+                    ch.setDescription(Loc.t("Keeps the list over the game.","게임 위 목록을 계속 띄워 둬요."));
                     ch.setShowBadge(false);
                     nm.createNotificationChannel(ch);
                 }
@@ -402,8 +398,8 @@ private boolean lastTapOk;
                     ? new android.app.Notification.Builder(this, NOTIF_CHANNEL)
                     : new android.app.Notification.Builder(this);
             b.setSmallIcon(R.drawable.ic_notify)
-             .setContentTitle("TFT Scryer is watching")
-             .setContentText("Overlay and silent scan stay ready. Tap to open.")
+             .setContentTitle(Loc.t("TFT Scryer is on","TFT Scryer가 켜져 있어요"))
+             .setContentText(Loc.t("Tap to open the app.","누르면 앱이 열려요."))
              .setOngoing(true)
              .setContentIntent(pi);
             if(Build.VERSION.SDK_INT>=21) b.setPriority(android.app.Notification.PRIORITY_LOW);
@@ -464,18 +460,7 @@ private boolean lastTapOk;
         }catch(Exception e){}
     }
 
-    private void scheduleDim(){
-        if(dimRunnable!=null) dimHandler.removeCallbacks(dimRunnable);
-        dimRunnable=new Runnable(){ public void run(){
-            if(button!=null) button.animate().alpha(DIM_ALPHA).setDuration(700).start();
-        }};
-        dimHandler.postDelayed(dimRunnable, DIM_DELAY_MS);
-    }
-    private void cancelDim(){
-        if(dimRunnable!=null){ dimHandler.removeCallbacks(dimRunnable); dimRunnable=null; }
-        if(button!=null) button.animate().alpha(pool.getAlpha()).setDuration(150).start();
-    }
-    private void schedulePanelDismiss(){
+    void schedulePanelDismiss(){
         if(panelDismissRunnable!=null) panelDismissHandler.removeCallbacks(panelDismissRunnable);
         int secs=pool.getPanelTimeout();
         if(secs==0) return;
@@ -486,147 +471,136 @@ private boolean lastTapOk;
         if(panelDismissRunnable!=null){ panelDismissHandler.removeCallbacks(panelDismissRunnable); panelDismissRunnable=null; }
     }
 
-    // Load the saved accent preset into BLOOD/BLOODL. Called once in onCreate and
-    // again when the user picks a theme (followed by a button + panel rebuild).
-    private void applyTheme(){
-        int t = pool.getAccentTheme();
-        if(t < 0 || t >= THEMES.length) t = 0;
-        BLOOD  = THEMES[t][0];
-        BLOODL = THEMES[t][1];
+    private Reference.Host deckHost(){
+        return new Reference.Host(){
+            public void rebuild(){ side.refresh(); showPanel(); }
+            public boolean wide(){ return panelLp==null || panelLp.width>=kit().sz(430); }
+        };
     }
-
-    // Apply a theme change live across every persistent surface — the floating
-    // sigil, the in-game HUD, and the open panel — so recolor is instant with no
-    // service restart.
-    private void repaintTheme(){
-        applyTheme();
-        rebuildButton();
-        if(hudGoldView!=null){ removeHud(); addHud(); } // rebuild only if it's showing
-        showPanel();
+    /** Sizes and drawing helpers at the user's current size setting. */
+    Kit kit(){
+        if(kit==null) kit=new Kit(this, pool.getListScalePct()/100f);
+        return kit;
     }
-
-    // Recreate the floating sigil (e.g. after a size change) without moving it.
-    private void rebuildButton(){
-        int x = btnLp!=null?btnLp.x:20, y = btnLp!=null?btnLp.y:300;
-        if(glowAnim!=null){ glowAnim.cancel(); glowAnim=null; }
-        if(button!=null){ try{ wm.removeView(button); }catch(Exception e){} button=null; }
-        addButton();
-        btnLp.x=x; btnLp.y=y;
-        try{ wm.updateViewLayout(button, btnLp); }catch(Exception e){}
+    /** Real screen size in pixels, system bars included: windows are placed against this. */
+    @SuppressWarnings("deprecation")
+    int[] screen(){
+        android.util.DisplayMetrics dm=new android.util.DisplayMetrics();
+        wm.getDefaultDisplay().getRealMetrics(dm);
+        return new int[]{dm.widthPixels, dm.heightPixels};
     }
-
-    private void addButton(){
-        final float sig = pool.getSigilScalePct()/100f; // 0.8 / 1.0 / 1.25
-        LinearLayout c = new LinearLayout(this);
-        c.setOrientation(LinearLayout.VERTICAL); c.setGravity(Gravity.CENTER);
-        c.setBackground(ui.box(0xF20B0709,40,BLOOD,3)); c.setPadding((int)(28*sig),(int)(18*sig),(int)(28*sig),(int)(18*sig));
-        // all-seeing sigil over the wordmark
-        TextView g=new TextView(this); g.setText("\u29BF"); g.setTextColor(BLOODL); g.setTextSize(22*sig); g.setGravity(Gravity.CENTER);
-        btnLabel=new TextView(this); btnLabel.setText(Loc.t("SCRY","스캔")); btnLabel.setTextColor(GOLD); btnLabel.setTextSize(8*sig);
-        btnLabel.setGravity(Gravity.CENTER); btnLabel.setLetterSpacing(0.25f); btnLabel.setPadding(0,2,0,0);
-        c.addView(g); c.addView(btnLabel);
-
-        // soft radial glow ring behind the sigil, slow pulse so the floating
-        // button feels alive without being distracting
-        FrameLayout fc=new FrameLayout(this);
-        glowView=new View(this);
-        GradientDrawable glowD=new GradientDrawable();
-        glowD.setShape(GradientDrawable.OVAL);
-        glowD.setGradientType(GradientDrawable.RADIAL_GRADIENT);
-        glowD.setGradientRadius(85f*sig);
-        glowD.setColors(new int[]{(BLOODL&0x00FFFFFF)|0x66000000, BLOODL&0x00FFFFFF}); // accent glow
-        glowView.setBackground(glowD);
-        FrameLayout.LayoutParams glp=new FrameLayout.LayoutParams((int)(170*sig),(int)(170*sig)); glp.gravity=Gravity.CENTER;
-        fc.addView(glowView, glp);
-        FrameLayout.LayoutParams clp=new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
-        clp.gravity=Gravity.CENTER;
-        fc.addView(c, clp);
-        button=fc;
-        button.setAlpha(pool.getAlpha());
-        button.setScaleX(0f); button.setScaleY(0f);
-
-        glowAnim=android.animation.ValueAnimator.ofFloat(0.4f,1f);
-        glowAnim.setDuration(1500);
-        glowAnim.setRepeatMode(android.animation.ValueAnimator.REVERSE);
-        glowAnim.setRepeatCount(android.animation.ValueAnimator.INFINITE);
-        glowAnim.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener(){
-            public void onAnimationUpdate(android.animation.ValueAnimator a){
-                if(glowView!=null) glowView.setAlpha((Float)a.getAnimatedValue());
-            }
-        });
-        glowAnim.start();
-
-        // FLAG_HARDWARE_ACCELERATED is required for windows added from a Service:
-        // without it the window renders in software mode and View.animate() skips
-        // frames, so animations show as a flicker instead of a smooth transition.
-        btnLp = new WindowManager.LayoutParams(-2,-2,wtype(),
+    /** Window settings every one of our windows shares: never takes the keyboard, and a
+     *  touch beside it goes to the game. */
+    WindowManager.LayoutParams window(int w, int h){
+        WindowManager.LayoutParams lp=new WindowManager.LayoutParams(w,h,wtype(),
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                 | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+                | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
                 | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED, PixelFormat.TRANSLUCENT);
-        btnLp.gravity=Gravity.TOP|Gravity.START; btnLp.x=20; btnLp.y=300;
-        button.setOnTouchListener(new View.OnTouchListener(){
-            int ix,iy; float tx,ty; long down; boolean moved;
+        lp.gravity=Gravity.TOP|Gravity.LEFT;
+        return lp;
+    }
+    /** Left edge for a window of this width: right of the list if it fits, else left of it. */
+    int beside(int w){
+        int g=kit().dp(8), sw=screen()[0], lw=side.width();
+        if(btnLp.x+lw+g+w<=sw-g) return btnLp.x+lw+g;
+        if(btnLp.x-g-w>=g) return btnLp.x-g-w;
+        return Math.max(0,(sw-w)/2);
+    }
+
+    // The side list is the one window that is always there; `button` is that window.
+    private void addButton(){
+        button=side.build();
+        button.setAlpha(pool.getAlpha());
+        btnLp=window(-2,-2);
+        placeList();
+        wm.addView(button, btnLp);
+    }
+    private void placeList(){
+        int[] scr=screen(), home=side.home(scr[0],scr[1]);
+        btnLp.x=pool.getHudPos(hudKey("list_x"), home[0]); btnLp.y=pool.getHudPos(hudKey("list_y"), home[1]);
+        clampList();
+    }
+    private void clampList(){
+        int[] scr=screen();
+        btnLp.x=Math.max(0, Math.min(btnLp.x, scr[0]-side.width()));
+        btnLp.y=Math.max(0, Math.min(btnLp.y, scr[1]-kit().sz(90)));
+    }
+    void applyAlpha(){
+        for(View v : new View[]{button, panel, hudGoldView, hudXpView}) if(v!=null) v.setAlpha(pool.getAlpha());
+    }
+    /** Size or row count changed: draw the list again in place. */
+    void rebuildList(){
+        kit=null;
+        boolean shown=button!=null && button.getVisibility()==View.VISIBLE;
+        if(button!=null){ try{ wm.removeView(button); }catch(Exception e){} button=null; }
+        addButton();
+        if(!shown) button.setVisibility(View.GONE);
+    }
+    void resetListPosition(){
+        pool.clearHudPos("list_x","list_y","hud_gx","hud_gy","hud_xx","hud_xy","stop_x","stop_y");
+        placeList();
+        try{ wm.updateViewLayout(button,btnLp); }catch(Exception e){}
+        if(hudGoldView!=null){ removeHud(); addHud(); }
+    }
+    /** Hold the list's title strip to move it; let go on the X to switch the overlay off. */
+    View.OnTouchListener listDrag(){
+        return new View.OnTouchListener(){
+            int ix,iy; float tx,ty; boolean moved;
             public boolean onTouch(View v, MotionEvent e){
-                int a=e.getAction();
-                if(a==MotionEvent.ACTION_DOWN){
-                    ix=btnLp.x;iy=btnLp.y;tx=e.getRawX();ty=e.getRawY();down=System.currentTimeMillis();moved=false;
-                    cancelDim();
-                    button.animate().scaleX(0.9f).scaleY(0.9f).setDuration(80).start();
+                int a=e.getActionMasked();
+                if(a==MotionEvent.ACTION_DOWN){ ix=btnLp.x; iy=btnLp.y; tx=e.getRawX(); ty=e.getRawY(); moved=false; return true; }
+                if(a==MotionEvent.ACTION_MOVE){
+                    int dx=(int)(e.getRawX()-tx), dy=(int)(e.getRawY()-ty);
+                    if(!moved && Math.abs(dx)<kit().dp(6) && Math.abs(dy)<kit().dp(6)) return true;
+                    if(!moved){ moved=true; side.closePop(); closePanel(); showCloseTarget(true); }
+                    btnLp.x=ix+dx; btnLp.y=iy+dy;
+                    try{ wm.updateViewLayout(button,btnLp); }catch(Exception ex){}
+                    highlightClose(e.getRawX(), e.getRawY());
                     return true;
                 }
-                else if(a==MotionEvent.ACTION_MOVE){
-                    int dx=(int)(e.getRawX()-tx),dy=(int)(e.getRawY()-ty);
-                    if(Math.abs(dx)>14||Math.abs(dy)>14){ moved=true; showCloseTarget(true); }
-                    btnLp.x=ix+dx; btnLp.y=iy+dy; wm.updateViewLayout(button,btnLp);
-                    if(moved) highlightClose(e.getRawX(), e.getRawY());
-                    return true;
-                } else if(a==MotionEvent.ACTION_UP){
-                    scheduleDim();
-                    button.animate().scaleX(1f).scaleY(1f).setDuration(120)
-                        .setInterpolator(new android.view.animation.OvershootInterpolator()).start();
-                    if(moved && overClose(e.getRawX(), e.getRawY())){
-                        showCloseTarget(false);
-                        stopSelf();
-                        return true;
-                    }
+                if(a==MotionEvent.ACTION_UP || a==MotionEvent.ACTION_CANCEL){
+                    boolean off=moved && a==MotionEvent.ACTION_UP && overClose(e.getRawX(), e.getRawY());
                     showCloseTarget(false);
-                    if(moved){ snapButtonToEdge(); return true; }
-                    if(!moved){
-                        // All long-running modes (scans, hunt) are stopped ONLY by the
-                        // on-screen STOP button. The sigil just opens the panel so the
-                        // user can check their pool without killing the active scan.
-                        if(autoScanPending){
-                            mode=pool.isEmpty()?0:1; itemA=-1; itemB=-1; showPanel(); return true;
-                        }
-                        long held=System.currentTimeMillis()-down;
-                        // While THE HUNT is running, the sigil just opens the panel — it must
-                        // NOT cancel auto-buy (the dedicated STOP button ends the hunt), and we
-                        // don't fire a competing scan while the hunt is tapping the shop.
-                        if(huntMode){
-                            mode=pool.isEmpty()?0:1; itemA=-1; itemB=-1; showPanel();
-                        } else if(held>1500){ itemA=-1; itemB=-1; triggerScan(); }
-                        else if(held<=450 && pool.getAutoScanOnOpen()
-                                && Build.VERSION.SDK_INT>=31 && TFTAccessibilityService.instance!=null){
-                            // quick tap = scan + open on the result (auto-scan on open)
-                            itemA=-1; itemB=-1; triggerScan();
-                        }
-                        else {
-                            if(held>450) mode=0;
-                            else if(pool.getStartTab()==1) mode=0;
-                            else if(pool.getStartTab()==2) mode=pool.getLastTab();
-                            else mode=pool.isEmpty()?0:1;
-                            itemA=-1; itemB=-1; showPanel();
-                        }
+                    if(off){ stopSelf(); return true; }
+                    if(moved){
+                        clampList();
+                        try{ wm.updateViewLayout(button,btnLp); }catch(Exception ex){}
+                        pool.setHudPos(hudKey("list_x"),btnLp.x); pool.setHudPos(hudKey("list_y"),btnLp.y);
                     }
                     return true;
                 }
                 return false;
             }
-        });
-        wm.addView(button, btnLp);
-        button.animate().scaleX(1f).scaleY(1f).setDuration(280)
-            .setInterpolator(new android.view.animation.OvershootInterpolator()).start();
-        scheduleDim();  // start the idle countdown from the moment the button appears
+        };
+    }
+    // Scans and auto-buy read champion names off the whole screen, and the list shows
+    // champion names. It steps aside while one of them runs, so its own words can
+    // never be taken for a shop card or a unit.
+    private final android.os.Handler listBack = new android.os.Handler(android.os.Looper.getMainLooper());
+    private void showList(boolean on){
+        if(button!=null) button.setVisibility(on ? View.VISIBLE : View.GONE);
+        if(!on) side.closePop();
+    }
+
+    // ---- live tools: everything that reads the running game or taps for the player ----
+    // Kept in the source but not reachable from any screen. Riot's developer policy
+    // forbids live opponent tracking and acting for the player, so there is no
+    // setting for it on purpose.
+    static final boolean LIVE_TOOLS = false;
+    private static boolean live(){ return LIVE_TOOLS; }
+    void applyLiveTools(){
+        if(live()){
+            if(pool.getHudEnabled()) addHud();
+            if(pool.getGoldWatch()) goldWatch.startGoldWatch();
+        } else {
+            removeHud(); goldWatch.stopGoldWatch();
+            if(huntMode) stopHuntMode(false);
+            if(autoScanPending) finishAutoTapScan();
+            if(scanFastReady) fastScan.releaseScanCapture();
+        }
     }
 
     // In-game HUD: two tiny independent numbers, each draggable, meant to be
@@ -639,14 +613,12 @@ private boolean lastTapOk;
         android.util.DisplayMetrics dm=getResources().getDisplayMetrics();
         // defaults: roughly above where TFT draws gold (bottom-right corner)
         // and the XP/level button (bottom left); the user drags them into place
-        hudGoldLp=makeHudLp("hud_gx","hud_gy", dm.widthPixels*84/100, dm.heightPixels*85/100);
-        hudXpLp  =makeHudLp("hud_xx","hud_xy", dm.widthPixels*4/100,  dm.heightPixels*85/100);
-        hudGoldView=makeHudMini(GOLD, hudGoldLp, "hud_gx","hud_gy");
-        hudXpView  =makeHudMini(BLOODL, hudXpLp,  "hud_xx","hud_xy"); // accent — follows the theme
+        hudGoldLp=makeHudLp("hud_gx","hud_gy", dm.widthPixels*84/100, dm.heightPixels*80/100);
+        hudXpLp  =makeHudLp("hud_xx","hud_xy", dm.widthPixels*2/100,  dm.heightPixels*14/100);
+        hudGoldView=makeHudMini(hudGoldLp, "hud_gx","hud_gy");
+        hudXpView  =makeHudMini(hudXpLp,  "hud_xx","hud_xy");
         try{ wm.addView(hudGoldView, hudGoldLp); }catch(Exception e){}
         try{ wm.addView(hudXpView, hudXpLp); }catch(Exception e){}
-        hudGoldGlowAnim=pulseGlow(hudGoldView, GOLD);
-        hudXpGlowAnim=pulseGlow(hudXpView, BLOODL);
         refreshHud();
 
         hudTick=new Runnable(){ public void run(){
@@ -671,28 +643,11 @@ private boolean lastTapOk;
         lp.x=pool.getHudPos(hudKey(kx),defX); lp.y=pool.getHudPos(hudKey(ky),defY);
         return lp;
     }
-    private TextView makeHudMini(int color, final WindowManager.LayoutParams lp,
+    private TextView makeHudMini(final WindowManager.LayoutParams lp,
                                  final String kx, final String ky){
-        final TextView t=new TextView(this);
-        t.setTextColor(color); t.setTextSize(10);
-        t.setTypeface(null,android.graphics.Typeface.BOLD);
-        // glowing outline: a soft halo ring sits behind the pill, inset slightly
-        // smaller so the halo peeks out around every edge, then pulses
-        GradientDrawable glow=new GradientDrawable();
-        glow.setShape(GradientDrawable.RECTANGLE);
-        glow.setCornerRadius(16f);
-        glow.setColor(0x00000000);
-        glow.setStroke(10,(color&0x00FFFFFF)|0x55000000);
-        GradientDrawable pill=new GradientDrawable();
-        pill.setShape(GradientDrawable.RECTANGLE);
-        pill.setCornerRadius(10f);
-        pill.setColor(0xCC0B0709);
-        pill.setStroke(3,color);
-        android.graphics.drawable.LayerDrawable ld=new android.graphics.drawable.LayerDrawable(
-                new android.graphics.drawable.Drawable[]{glow,pill});
-        ld.setLayerInset(1,6,6,6,6);
-        t.setBackground(ld);
-        t.setPadding(18,10,18,10);
+        final TextView t=kit().line("", 13, Kit.TEXT, true);
+        t.setBackground(kit().fill(Kit.BASE,8));
+        t.setPadding(kit().dp(8),kit().dp(5),kit().dp(8),kit().dp(5));
         t.setAlpha(pool.getAlpha());
         t.setOnTouchListener(new View.OnTouchListener(){
             int ix,iy; float tx,ty;
@@ -716,29 +671,9 @@ private boolean lastTapOk;
     }
     private void removeHud(){
         if(hudTick!=null){ hudHandler.removeCallbacks(hudTick); hudTick=null; }
-        if(hudGoldGlowAnim!=null){ hudGoldGlowAnim.cancel(); hudGoldGlowAnim=null; }
-        if(hudXpGlowAnim!=null){ hudXpGlowAnim.cancel(); hudXpGlowAnim=null; }
         try{ if(hudGoldView!=null) wm.removeView(hudGoldView); }catch(Exception e){}
         try{ if(hudXpView!=null) wm.removeView(hudXpView); }catch(Exception e){}
         hudGoldView=null; hudXpView=null;
-    }
-    // slow pulse on the halo layer (layer 0) of a makeHudMini() background —
-    // mirrors the floating sigil's glowAnim but only fades the outer ring
-    private android.animation.ValueAnimator pulseGlow(final View v, final int color){
-        final android.graphics.drawable.LayerDrawable ld=(android.graphics.drawable.LayerDrawable)v.getBackground();
-        final GradientDrawable glow=(GradientDrawable)ld.getDrawable(0);
-        android.animation.ValueAnimator anim=android.animation.ValueAnimator.ofInt(0x33,0xAA);
-        anim.setDuration(1400);
-        anim.setRepeatMode(android.animation.ValueAnimator.REVERSE);
-        anim.setRepeatCount(android.animation.ValueAnimator.INFINITE);
-        anim.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener(){
-            public void onAnimationUpdate(android.animation.ValueAnimator a){
-                int alpha=(Integer)a.getAnimatedValue();
-                glow.setStroke(10,(color&0x00FFFFFF)|(alpha<<24));
-            }
-        });
-        anim.start();
-        return anim;
     }
     // recompute HUD text from current pool state — income projection and
     // gold-to-next-level use the same math as the GOLD tab
@@ -749,7 +684,7 @@ private boolean lastTapOk;
         // Lead with the actual tracked gold (so it can be read at a glance and
         // verified against the game's own counter right below it), then the
         // projected next-round income as a smaller suffix.
-        hudGoldView.setText(gold+"g  +"+income);
+        hudGoldView.setText(Loc.t(gold+"g  +"+income, gold+"골드, 다음 +"+income));
 
         int lvl=pool.getLevel();
         int xpNeed=pool.getXpNeed();
@@ -757,34 +692,7 @@ private boolean lastTapOk;
         int trustedNeed=Pool.xpToNext(lvl);
         int into=(xpNeed==trustedNeed && xpCur>=0) ? xpCur : 0;
         int goldToLvl=Pool.goldToNextLevel(lvl, into);
-        hudXpView.setText(trustedNeed<=0 ? Loc.t("max","최대") : goldToLvl+"g→"+(lvl+1));
-    }
-
-    // After a drag, glide the floating button to the nearest screen edge so it
-    // never settles over the middle of the board, and clamp it back on screen if
-    // it was dropped partly off. Same behavior as chat-head style overlays.
-    @SuppressWarnings("deprecation")
-    private void snapButtonToEdge(){
-        try{
-            android.util.DisplayMetrics dm=new android.util.DisplayMetrics();
-            wm.getDefaultDisplay().getRealMetrics(dm);
-            int bw=button.getWidth(), bh=button.getHeight();
-            final int sx=btnLp.x, sy=btnLp.y;
-            final int tx=(sx+bw/2 <= dm.widthPixels/2) ? 12 : dm.widthPixels-bw-12;
-            final int ty=Math.max(12, Math.min(sy, dm.heightPixels-bh-12));
-            if(tx==sx && ty==sy) return;
-            android.animation.ValueAnimator va=android.animation.ValueAnimator.ofFloat(0f,1f);
-            va.setDuration(150);
-            va.setInterpolator(new android.view.animation.DecelerateInterpolator());
-            va.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener(){
-                public void onAnimationUpdate(android.animation.ValueAnimator a){
-                    float f=(Float)a.getAnimatedValue();
-                    btnLp.x=sx+(int)((tx-sx)*f); btnLp.y=sy+(int)((ty-sy)*f);
-                    try{ wm.updateViewLayout(button,btnLp); }catch(Exception ex){}
-                }
-            });
-            va.start();
-        }catch(Exception e){}
+        hudXpView.setText(trustedNeed<=0 ? Loc.t("max","최고 레벨") : Loc.t(goldToLvl+"g to Lv "+(lvl+1), "레벨 "+(lvl+1)+"까지 "+goldToLvl+"골드"));
     }
 
     // ---- drag-to-close X target ----
@@ -793,14 +701,13 @@ private boolean lastTapOk;
     private void showCloseTarget(boolean show){
         if(show){
             if(closeView!=null) return;
-            TextView x=new TextView(this); x.setText("\u2715"); x.setTextColor(BONE); x.setTextSize(26);
-            x.setGravity(Gravity.CENTER);
-            x.setBackground(ui.box(0xE6B11A22,60,BLOODL,3));
-            x.setPadding(34,30,34,30);
+            TextView x=kit().line(Loc.t("Drop here to switch off","여기에 놓으면 꺼져요"), 15, Kit.TEXT, true);
+            x.setGravity(Gravity.CENTER); x.setBackground(kit().fill(Kit.RAISED,14,Kit.TEXT));
+            x.setPadding(kit().dp(24),kit().dp(18),kit().dp(24),kit().dp(18));
             closeView=x;
             WindowManager.LayoutParams clp=new WindowManager.LayoutParams(-2,-2,wtype(),
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, PixelFormat.TRANSLUCENT);
-            clp.gravity=Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL; clp.y=120;
+            clp.gravity=Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL; clp.y=kit().dp(24);
             try{ wm.addView(closeView, clp); }catch(Exception ex){}
             // compute its screen center after layout
             closeView.post(new Runnable(){ public void run(){
@@ -816,12 +723,13 @@ private boolean lastTapOk;
     private boolean overClose(float rx, float ry){
         if(closeCenter[0]<0) return false;
         double d=Math.hypot(rx-closeCenter[0], ry-closeCenter[1]);
-        return d < 140; // generous drop radius
+        return d < kit().dp(80); // generous drop radius
     }
     private void highlightClose(float rx, float ry){
         if(closeView==null) return;
         boolean over=overClose(rx,ry);
-        closeView.setBackground(ui.box(over?0xFFE0303A:0xE6B11A22, 60, BONE, over?4:3));
+        closeView.setBackground(over?kit().fill(Kit.TEXT,14):kit().fill(Kit.RAISED,14,Kit.TEXT));
+        ((TextView)closeView).setTextColor(over?Kit.INK:Kit.TEXT);
         closeView.setScaleX(over?1.25f:1f); closeView.setScaleY(over?1.25f:1f);
     }
 
@@ -836,36 +744,27 @@ private boolean lastTapOk;
         econRoundsLeftTv=null; econStreakRoiTv=null; econLossBtnTv=null; econRecordTv=null;
         econWonBtnTv=null; econTimelineTv=null; econProjectedTv=null; econEfficiencyTv=null;
         econUndoChip=null; // action itself survives close/reopen
-        scanStatusTv=null; buildSel=null; undoBar=null;
+        scanStatusTv=null; buildSel=null; undoBar=null; panelScroll=null;
     }
 
-    private int panelGravity(){
-        int a=pool.getPanelAnchor();
-        return a==1 ? (Gravity.TOP|Gravity.CENTER_HORIZONTAL)
-             : a==2 ? (Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL)
-             : Gravity.CENTER;
+    private long panelClosedAt; private int panelClosedMode;
+    void openPanel(int tab){ side.closePop(); mode=tab; showPanel(); }
+    /** The list's own buttons: a second tap on the same one closes the panel again. The
+     *  panel sees that tap first, as a touch outside itself, so it may be closed already. */
+    void togglePanel(int tab){
+        boolean same=panelClosedMode==tab && android.os.SystemClock.uptimeMillis()-panelClosedAt<300;
+        if(same || (panel!=null && mode==tab)){ closePanel(); return; }
+        openPanel(tab);
     }
+    private boolean liveTab(int m){ return m<TAB_DECK; }
 
-    // resize/re-anchor the open panel window to the current settings in place,
-    // then rebuild — showPanel() alone reuses the window and never touches
-    // its width, height or gravity
-    private void reopenPanelResized(){
-        if(panel!=null && panelLp!=null){
-            panelLp.width=(int)(getResources().getDisplayMetrics().widthPixels*(pool.getPanelWidthPct()/100f));
-            panelLp.height=(int)(getResources().getDisplayMetrics().heightPixels*(pool.getPanelHeightPct()/100f));
-            panelLp.gravity=panelGravity();
-            try{ wm.updateViewLayout(panel,panelLp); }catch(Exception e){}
-        }
-        showPanel();
-    }
-
-    @SuppressWarnings("deprecation")
+    // The panel stands beside the list and leaves the rest of the board visible. Header
+    // and tabs stay put; only the page under them scrolls.
     void showPanel(){
-        // detect current orientation for calibration
-        android.util.DisplayMetrics oriDm=new android.util.DisplayMetrics();
-        wm.getDefaultDisplay().getRealMetrics(oriDm);
-        isPortrait = oriDm.heightPixels > oriDm.widthPixels;
-        // null per-tab TV refs (they'll be reassigned by the build methods below)
+        int[] scr=screen();
+        isPortrait = scr[1] > scr[0];
+        if(liveTab(mode) && !live()) mode=TAB_DECK;
+        Kit k=kit();
         econGoldTv=null; econInterestTv=null; econBracketTv=null;
         econLadderTvs=null; econStreakTv=null; econBonusTv=null;
         econIncomeTv=null; econBreakTv=null; econNextRoundBtn=null;
@@ -876,207 +775,129 @@ private boolean lastTapOk;
         scanStatusTv=null;
         if(goldRepeat!=null){ goldHandler.removeCallbacks(goldRepeat); goldRepeat=null; }
 
-        boolean reuse=panel!=null;
-        LinearLayout root;
-        if(panel==null){
-            // first open: create the window and add to WindowManager
-            ScrollView scroll=new ScrollView(this);
-            root=new LinearLayout(this);
-            root.setOrientation(LinearLayout.VERTICAL);
-            root.setBackground(ui.box(VOID,18,BLOOD,2));
-            root.setPadding(22,18,22,18);
-            scroll.addView(root);
-            panel=scroll;
-            panelLp=new WindowManager.LayoutParams(
-                (int)(getResources().getDisplayMetrics().widthPixels*(pool.getPanelWidthPct()/100f)),
-                (int)(getResources().getDisplayMetrics().heightPixels*(pool.getPanelHeightPct()/100f)),
-                wtype(),
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                    | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
-                    | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
-                    | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
-                PixelFormat.TRANSLUCENT);
-            panelLp.gravity=panelGravity();
-            // tap anywhere outside the panel (on the game) to dismiss it
+        int g=k.dp(8), lw=side.width();
+        int room=Math.max(scr[0]-btnLp.x-lw-2*g, btnLp.x-2*g);
+        int want=Math.round(k.sz(560)*pool.getPanelSizePct()/100f);
+        // too little space beside the list (portrait, or the list was moved): cover it instead
+        int w=Math.min(want, room>=k.sz(300) ? room : scr[0]-2*g);
+        int h=Math.min(scr[1]-2*g, Math.max(k.sz(560), scr[1]*6/10));
+
+        boolean fresh=panel==null;
+        if(fresh){
+            LinearLayout frame=new LinearLayout(this); frame.setOrientation(LinearLayout.VERTICAL);
+            frame.setBackground(k.fill(Kit.BASE,14,Kit.LINE)); frame.setClipToOutline(true);
+            panel=frame; panelLp=window(w,h);
+            panel.setAlpha(pool.getAlpha());
             panel.setOnTouchListener(new View.OnTouchListener(){
                 public boolean onTouch(View v, MotionEvent e){
-                    if(e.getAction()==MotionEvent.ACTION_OUTSIDE){ itemA=-1; itemB=-1; closePanel(); return true; }
-                    // any touch inside the panel extends the auto-dismiss window
-                    if(e.getAction()==MotionEvent.ACTION_DOWN) schedulePanelDismiss();
+                    if(e.getAction()==MotionEvent.ACTION_OUTSIDE){
+                        panelClosedAt=android.os.SystemClock.uptimeMillis(); panelClosedMode=mode;
+                        closePanel(); return true;
+                    }
                     return false;
                 }
             });
-            schedulePanelDismiss();
-            wm.addView(panel,panelLp);
-            // entrance: panel scales and fades in from the floating button. The
-            // animation must start on the panel's FIRST DRAWN FRAME, not now: the
-            // first measure+layout of the full panel tree can take longer than the
-            // animation itself, so an animation started here would already be past
-            // its end when the first frame appears — it would play invisibly and
-            // the panel would just pop in.
-            final float targetAlpha=pool.getAlpha();
-            final View pv=panel;
-            pv.setAlpha(0f); pv.setScaleX(0.92f); pv.setScaleY(0.92f);
-            pv.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener(){
-                public boolean onPreDraw(){
-                    pv.getViewTreeObserver().removeOnPreDrawListener(this);
-                    pv.animate().alpha(targetAlpha).scaleX(1f).scaleY(1f).setDuration(180)
-                        .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
-                    return true;
-                }
-            });
-        } else {
-            // panel already open: reuse the window, just clear and rebuild content — no flash.
-            // root itself keeps the panel background/border and is never faded — only the
-            // per-tab body (built into "content" below) cross-fades, so the panel frame
-            // never disappears for a frame when switching tabs.
-            root=(LinearLayout)((ScrollView)panel).getChildAt(0);
-            root.removeAllViews();
-            panel.setAlpha(pool.getAlpha());
         }
+        panelLp.width=w; panelLp.height=h; panelLp.x=beside(w);
+        panelLp.y=Math.max(g, Math.min(btnLp.y, scr[1]-h-g));
+        LinearLayout frame=(LinearLayout)panel;
+        final int keep=!fresh && mode==lastBuiltMode && panelScroll!=null ? panelScroll.getScrollY() : 0;
+        frame.removeAllViews();
+        frame.addView(panelHead(k), new LinearLayout.LayoutParams(-1,-2));
+        frame.addView(k.rule());
 
-        // header: title + close
-        LinearLayout head=new LinearLayout(this); head.setGravity(Gravity.CENTER_VERTICAL);
-        // app sigil anchors the brand in the corner of every tab
-        TextView sigil=new TextView(this); sigil.setText("\u29bf");
-        sigil.setTextColor(BLOODL); sigil.setTextSize(16); sigil.setPadding(0,0,10,0);
-        sigil.setShadowLayer(14,0,0,BLOODL);
-        TextView title=new TextView(this);
-        title.setText(mode==5?Loc.t("\u2694 BUILDS","\u2694 빌드"):mode==4?Loc.t("\u2699 SETUP","\u2699 설정"):mode==3?Loc.t("\u00a7 GOLD","\u00a7 골드"):mode==2?Loc.t("\u229e GUIDE","\u229e 가이드"):mode==1?Loc.t("\u2738 ODDS","\u2738 확률"):Loc.t("\u2738 POOL","\u2738 풀"));
-        title.setTextColor(BLOODL); title.setTextSize(ui.ts(14)); title.setTypeface(null, android.graphics.Typeface.BOLD);
-        title.setLetterSpacing(0.08f);
-        title.setShadowLayer(12,0,0,BLOOD);
-        title.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1f));
-        TextView verTv=new TextView(this); verTv.setText(APP_VERSION);
-        verTv.setTextColor(DIM); verTv.setTextSize(9); verTv.setPadding(0,0,12,0);
-        // hidden dev-mode unlock: tap the version 7x (standard Android pattern)
-        verTv.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){
-            if(pool.isDevMode()){
-                if(++devTapCount>=7){ pool.setDevMode(false); devTapCount=0;
-                    Toast.makeText(OverlayService.this,Loc.t("Dev tools hidden","개발 도구 숨김"),Toast.LENGTH_SHORT).show();
-                    if(mode==4) showPanel(); }
-                return;
+        final ScrollView sv=new ScrollView(this){
+            // any touch keeps the panel open a while longer
+            @Override public boolean dispatchTouchEvent(MotionEvent e){
+                if(e.getActionMasked()==MotionEvent.ACTION_DOWN) schedulePanelDismiss();
+                return super.dispatchTouchEvent(e);
             }
-            if(++devTapCount>=7){ pool.setDevMode(true); devTapCount=0;
-                Toast.makeText(OverlayService.this,Loc.t("Dev tools unlocked (SETUP tab)","개발 도구 잠금 해제됨 (설정 탭)"),Toast.LENGTH_SHORT).show();
-                if(mode==4) showPanel(); }
-            else if(devTapCount>=4)
-                Toast.makeText(OverlayService.this,Loc.t((7-devTapCount)+" more to unlock dev tools", "개발 도구 잠금 해제까지 "+(7-devTapCount)+"번 더"),Toast.LENGTH_SHORT).show();
-        }});
-        TextView close=new TextView(this); close.setText("\u2715"); close.setTextColor(BONE); close.setTextSize(18);
-        close.setGravity(Gravity.CENTER); close.setBackground(ui.box(BLOOD,6,BLOODL,2)); close.setPadding(22,14,22,14);
-        close.setShadowLayer(8,0,0,BLOODL);
-        close.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){ itemA=-1; itemB=-1; closePanel(); } });
-        ui.pressFeedback(close);
-        head.addView(sigil); head.addView(title); head.addView(verTv); head.addView(close);
-        root.addView(head);
-
-        // ornamental gold flourish under the header — bright in the centre, fading to nothing at both ends
-        View hdiv=new View(this);
-        GradientDrawable hdg=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-            new int[]{0x00C9A227, GOLD, 0x00C9A227});
-        hdg.setCornerRadius(2);
-        LinearLayout.LayoutParams hdl=new LinearLayout.LayoutParams(-1,2); hdl.setMargins(6,9,6,0);
-        hdiv.setLayoutParams(hdl); hdiv.setBackground(hdg);
-        root.addView(hdiv);
-
-        // tab row \u2014 ordered by in-game frequency of use
-        LinearLayout tabs=new LinearLayout(this); tabs.setOrientation(LinearLayout.HORIZONTAL); tabs.setPadding(0,10,0,2);
-        int[] tabModes={0,1,5,2,3,4}; // Pool | Odds | Builds | Guide | Gold | Setup
-        String[] tabGlyphs={"\u25a6","\u2738","\u2694","\u229e","\u00a7","\u2699"};
-        String[] tabNames=Loc.ko()?new String[]{"풀","확률","빌드","가이드","골드","설정"}:new String[]{"POOL","ODDS","BUILDS","GUIDE","GOLD","SETUP"};
-        for(int t=0;t<tabModes.length;t++){
-            final int tm=tabModes[t]; boolean on=mode==tm;
-            LinearLayout tabWrap=new LinearLayout(this); tabWrap.setOrientation(LinearLayout.VERTICAL);
-            LinearLayout.LayoutParams twl=new LinearLayout.LayoutParams(0,-2,1f); twl.setMargins(2,0,2,0); tabWrap.setLayoutParams(twl);
-            TextView tab=new TextView(this); tab.setText(tabGlyphs[t]+"\n"+tabNames[t]); tab.setGravity(Gravity.CENTER);
-            tab.setTextColor(on?BONE:ASH); tab.setTextSize(ui.ts(9)); tab.setLetterSpacing(0.05f);
-            tab.setLineSpacing(2,1f);
-            tab.setTypeface(null, on?android.graphics.Typeface.BOLD:android.graphics.Typeface.NORMAL);
-            tab.setBackground(ui.box(on?BLOOD:CARD,6,on?BLOODL:EDGE,on?2:1)); tab.setPadding(0,11,0,11);
-            if(on) tab.setShadowLayer(10,0,0,BLOODL);
-            tab.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){ mode=tm; pool.setLastTab(tm); showPanel(); } });
-            ui.pressFeedback(tab);
-            tabWrap.addView(tab);
-            if(pool.getCompactTabs()) tab.setText(tabGlyphs[t]); // glyph only, no label
-            // active tab gets a gold underbar that glows from the center and fades at
-            // both ends (softer than a flat rule); inactive tabs reserve no height
-            View underline=new View(this);
-            LinearLayout.LayoutParams ul=new LinearLayout.LayoutParams(-1,on?3:0); ul.setMargins(6,4,6,0);
-            underline.setLayoutParams(ul);
-            if(on){
-                GradientDrawable ug=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                    new int[]{GOLD&0x00FFFFFF, GOLD, GOLD&0x00FFFFFF});
-                ug.setCornerRadius(2);
-                underline.setBackground(ug);
-            }
-            tabWrap.addView(underline);
-            tabs.addView(tabWrap);
+        };
+        panelScroll=sv;
+        LinearLayout body=k.col(); body.setPadding(k.dp(14),k.dp(14),k.dp(14),k.dp(18));
+        sv.addView(body);
+        frame.addView(sv, new LinearLayout.LayoutParams(-1,0,1f));
+        if(liveTab(mode)){
+            liveTabs(body,k);
+            LinearLayout old=k.col(); body.addView(old, k.wide(10));
+            if(mode==LIVE_BUILDS) buildsTab.buildBuilds(old);
+            else if(mode==LIVE_SETUP) buildSettings(old);
+            else if(mode==LIVE_GOLD) buildEconomy(old);
+            else if(mode==LIVE_COACH) buildGuide(old);
+            else { levelRow(old,k); if(mode==LIVE_ODDS) buildsTab.buildSummary(old); else buildGrid(old); }
+            k.tidy(old);
         }
-        root.addView(tabs);
-
-        // body content for the active tab \u2014 wrapped in its own container so it can
-        // cross-fade in on tab switches without touching root's background/border
-        // or the header/tab row (which would otherwise flicker in and out)
-        final LinearLayout content=new LinearLayout(this); content.setOrientation(LinearLayout.VERTICAL);
-        root.addView(content);
-
-        // occult divider under the header
-        TextView div=new TextView(this);
-        div.setText("\u2766 \u00b7 \u22c6 \u00b7 \u2766 \u00b7 \u22c6 \u00b7 \u2766 \u00b7 \u22c6 \u00b7 \u2766 \u00b7 \u22c6 \u00b7 \u2766");
-        div.setTextColor(EDGE); div.setTextSize(9); div.setGravity(Gravity.CENTER); div.setPadding(0,8,0,2);
-        content.addView(div);
-
-        // level row (4-10) -- only relevant for pool/odds tabs
-        if(mode<=1){
-        LinearLayout lvl=new LinearLayout(this); lvl.setPadding(0,12,0,12);
-        TextView ll=new TextView(this); ll.setText(Loc.t("LVL","레벨")); ll.setTextColor(ASH); ll.setTextSize(10); ll.setGravity(Gravity.CENTER); ll.setPadding(0,0,8,0);
-        ll.setLayoutParams(new LinearLayout.LayoutParams(-2,-1)); lvl.addView(ll);
-        int[] L={4,5,6,7,8,9,10};
-        for(int i=0;i<L.length;i++){
-            final int lv=L[i];
-            TextView b=new TextView(this); b.setText(""+lv); b.setTextSize(13); b.setPadding(0,9,0,9); b.setGravity(Gravity.CENTER);
-            boolean on=lv==level;
-            b.setBackground(ui.box(on?BLOOD:CARD,5,on?BLOODL:EDGE,on?2:1));
-            b.setTextColor(on?BONE:ASH); if(on) b.setTypeface(null, android.graphics.Typeface.BOLD);
-            b.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){ level=lv; pool.setLevel(lv); refreshHud(); showPanel(); } });
-            LinearLayout.LayoutParams bl=new LinearLayout.LayoutParams(0,-2,1f); bl.setMargins(2,0,2,0); b.setLayoutParams(bl);
-            lvl.addView(b);
-        }
-        content.addView(lvl);
-        TextView lvlHint=new TextView(this);
-        lvlHint.setText(Loc.t("set by scrying · tap to override", "스캔으로 자동 설정 · 탭해서 수정"));
-        lvlHint.setTextColor(DIM); lvlHint.setTextSize(9); lvlHint.setGravity(Gravity.CENTER);
-        lvlHint.setPadding(0,0,0,4);
-        content.addView(lvlHint);
-        }
-
-        if(mode==5) buildsTab.buildBuilds(content);
-        else if(mode==4) buildSettings(content);
-        else if(mode==3) buildEconomy(content);
-        else if(mode==2) buildGuide(content);
-        else if(mode==1) buildsTab.buildSummary(content);
-        else buildGrid(content);
-
-        if(reuse){
-            // cross-fade the new tab's body in, starting on its first drawn frame \u2014
-            // starting now would finish before this frame is even visible
-            content.setAlpha(0f);
-            content.setTranslationY(12f);
-            // switching to a different tab: snap back to the top so you don't land
-            // mid-page where the last tab happened to be scrolled
-            final boolean switched=(mode!=lastBuiltMode);
-            content.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener(){
-                public boolean onPreDraw(){
-                    content.getViewTreeObserver().removeOnPreDrawListener(this);
-                    if(switched && panel instanceof ScrollView) ((ScrollView)panel).scrollTo(0,0);
-                    content.animate().alpha(1f).translationY(0f).setDuration(150)
-                        .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
-                    return true;
-                }
-            });
-        }
+        else if(mode==TAB_ITEMS) reference.items(body,k);
+        else if(mode==TAB_TRAITS) reference.traits(body,k);
+        else if(mode==TAB_HELP) buildHelp(body,k);
+        else if(mode==TAB_SETTINGS) settingsTab.build(body,k);
+        else deckPage.build(body,k);
         lastBuiltMode=mode;
+
+        if(fresh){
+            schedulePanelDismiss();
+            try{ wm.addView(panel,panelLp); }catch(Exception e){ panel=null; panelLp=null; }
+        } else {
+            try{ wm.updateViewLayout(panel,panelLp); }catch(Exception e){}
+            if(keep>0) sv.post(new Runnable(){ public void run(){ sv.scrollTo(0,keep); }});
+        }
+    }
+    private ScrollView panelScroll;
+
+    private View panelHead(Kit k){
+        LinearLayout h=k.row(); h.setPadding(k.dp(8),k.dp(4),k.dp(4),0);
+        int[] tabs=live() ? new int[]{TAB_DECK,TAB_ITEMS,TAB_TRAITS,TAB_HELP,LIVE_POOL,TAB_SETTINGS}
+                          : new int[]{TAB_DECK,TAB_ITEMS,TAB_TRAITS,TAB_HELP,TAB_SETTINGS};
+        for(final int t : tabs){
+            boolean on=t==mode || (t==LIVE_POOL && liveTab(mode));
+            LinearLayout b=k.col();
+            TextView n=k.line(tabName(t), 14, on?Kit.TEXT:Kit.SUB, on); n.setGravity(Gravity.CENTER); n.setMinHeight(k.sz(42));
+            b.addView(n, new LinearLayout.LayoutParams(-1,-2));
+            View u=new View(this); u.setBackgroundColor(on?Kit.TEXT:0);
+            LinearLayout.LayoutParams ul=new LinearLayout.LayoutParams(-1,k.dp(3)); ul.leftMargin=k.dp(8); ul.rightMargin=k.dp(8);
+            b.addView(u, ul);
+            b.setSelected(on);
+            b.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){
+                schedulePanelDismiss(); deckPage.home(); mode=t; showPanel(); }});
+            h.addView(b, new LinearLayout.LayoutParams(0,-2,1f));
+        }
+        h.addView(k.iconButton(Kit.Icon.CLOSE, Loc.t("Close","닫기"), new View.OnClickListener(){ public void onClick(View v){ closePanel(); }}));
+        return h;
+    }
+    private static String tabName(int t){
+        switch(t){
+            case TAB_DECK: return Loc.t("Deck","덱");
+            case TAB_ITEMS: return Loc.t("Items","아이템");
+            case TAB_TRAITS: return Loc.t("Traits","특성");
+            case TAB_HELP: return Loc.t("Help","도움말");
+            case TAB_SETTINGS: return Loc.t("Settings","설정");
+            default: return Loc.t("Live","실시간");
+        }
+    }
+    private void liveTabs(LinearLayout body, Kit k){
+        boolean b=ChampItemData.hasAny();   // no verified builds for this set: no tab for them
+        String[] n=Loc.ko()?new String[]{"풀","확률","골드","코치","스캔 설정","빌드"}:new String[]{"Pool","Odds","Gold","Coach","Scan setup","Builds"};
+        int[] v={LIVE_POOL,LIVE_ODDS,LIVE_GOLD,LIVE_COACH,LIVE_SETUP,LIVE_BUILDS};
+        if(!b){ n=java.util.Arrays.copyOf(n,5); v=java.util.Arrays.copyOf(v,5); }
+        body.addView(k.choices(n, v, mode, new Kit.Pick(){ public void pick(int m){ mode=m; showPanel(); }}), k.wide(0));
+    }
+    private void levelRow(LinearLayout root, Kit k){
+        String[] n=new String[7]; int[] v=new int[7];
+        for(int i=0;i<7;i++){ v[i]=i+4; n[i]=""+v[i]; }
+        LinearLayout r=k.row(); r.addView(k.line(Loc.t("Level","레벨"), 13, Kit.SUB, false), k.wrap(0));
+        r.addView(k.choices(n, v, level, new Kit.Pick(){ public void pick(int lv){ level=lv; pool.setLevel(lv); refreshHud(); showPanel(); }}), k.grow(10));
+        root.addView(r, k.wide(0));
+    }
+    private void buildHelp(LinearLayout root, Kit k){
+        boolean aug=AugmentData.hasTiers();   // no verified augment tiers: don't offer an empty page
+        String[] n=Loc.ko()?new String[]{"초반 운영","배치","증강"}:new String[]{"Early game","Positioning","Augments"};
+        int[] v={0,1,2};
+        if(!aug){ n=java.util.Arrays.copyOf(n,2); v=java.util.Arrays.copyOf(v,2); if(helpPart==2) helpPart=0; }
+        root.addView(k.choices(n, v, helpPart, new Kit.Pick(){ public void pick(int p){ helpPart=p; showPanel(); }}), k.wide(0));
+        LinearLayout page=k.col(); root.addView(page, k.wide(14));
+        if(helpPart==0) reference.opening(page, k, 0);
+        else if(helpPart==1) reference.positions(page, k);
+        else { buildsTab.buildAugments(page); k.tidy(page); }
     }
 
     double rerollChance(String name){
@@ -1106,7 +927,7 @@ private boolean lastTapOk;
         if(newGameHint){
             LinearLayout ng=new LinearLayout(this); ng.setOrientation(LinearLayout.HORIZONTAL);
             ng.setGravity(Gravity.CENTER_VERTICAL);
-            ng.setBackground(ui.box(0xFF1A1400,8,GOLD,2)); ng.setPadding(12,10,12,10);
+            ng.setBackground(ui.box(CARD,8,GOLD,2)); ng.setPadding(12,10,12,10);
             LinearLayout.LayoutParams ngl=new LinearLayout.LayoutParams(-1,-2); ngl.setMargins(0,0,0,8); ng.setLayoutParams(ngl);
             TextView ngTv=new TextView(this);
             ngTv.setText(Loc.t("\u2609 New game? The pool still holds last game's data.", "\u2609 새 게임인가요? 풀에 지난 게임 기록이 남아 있습니다."));
@@ -1171,10 +992,10 @@ private boolean lastTapOk;
             augBnr.setText(Loc.t("★ Augment offer "+augNum+"/3  ·  tap for tier ratings", "★ 증강 선택 "+augNum+"/3  ·  탭하여 등급 보기"));
             augBnr.setTextColor(0xFF0A0800); augBnr.setTextSize(11);
             augBnr.setTypeface(null,android.graphics.Typeface.BOLD); augBnr.setGravity(Gravity.CENTER);
-            augBnr.setBackground(ui.box(GOLD,6,0xFFE8C030,2)); augBnr.setPadding(10,8,10,8);
+            augBnr.setBackground(ui.box(GOLD,6,GOLD,2)); augBnr.setPadding(10,8,10,8);
             LinearLayout.LayoutParams abl=new LinearLayout.LayoutParams(-1,-2); abl.setMargins(0,0,0,6); augBnr.setLayoutParams(abl);
             // tap the augment banner to open GUIDE → AUGMENTS
-            augBnr.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){ mode=2; guideTab=3; showPanel(); }});
+            augBnr.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){ mode=TAB_HELP; helpPart=0; showPanel(); }});
             ui.pressFeedback(augBnr);
             root.addView(augBnr);
         }
@@ -1196,8 +1017,8 @@ private boolean lastTapOk;
             }
             TextView alertTv=new TextView(this);
             alertTv.setText(sb.toString());
-            alertTv.setTextColor(BLOODL); alertTv.setTextSize(11); alertTv.setGravity(Gravity.CENTER);
-            alertTv.setBackground(ui.box(0xFF1A0806,6,BLOODL,2)); alertTv.setPadding(10,8,10,8);
+            alertTv.setTextColor(Kit.WARN); alertTv.setTextSize(11); alertTv.setGravity(Gravity.CENTER);
+            alertTv.setBackground(ui.box(CARD,6,BLOODL,2)); alertTv.setPadding(10,8,10,8);
             LinearLayout.LayoutParams al=new LinearLayout.LayoutParams(-1,-2); al.setMargins(0,0,0,6); alertTv.setLayoutParams(al);
             root.addView(alertTv);
         }
@@ -1217,7 +1038,7 @@ private boolean lastTapOk;
             }
             TextView nearTv=new TextView(this); nearTv.setText(nsb.toString());
             nearTv.setTextColor(GOLD); nearTv.setTextSize(11); nearTv.setGravity(Gravity.CENTER);
-            nearTv.setBackground(ui.box(0xFF1A1400,6,GOLD,2)); nearTv.setPadding(10,8,10,8);
+            nearTv.setBackground(ui.box(CARD,6,GOLD,2)); nearTv.setPadding(10,8,10,8);
             LinearLayout.LayoutParams ntl=new LinearLayout.LayoutParams(-1,-2); ntl.setMargins(0,0,0,6); nearTv.setLayoutParams(ntl);
             root.addView(nearTv);
         }
@@ -1249,7 +1070,7 @@ private boolean lastTapOk;
             TextView bailTv=new TextView(this);
             bailTv.setText(Loc.t("BAIL?  ·  "+pinnedName+": only "+remLeft+" left in pool  ·  not 2-starred yet", "전환?  ·  "+pinnedName+": 풀에 "+remLeft+"장뿐  ·  아직 2성 전"));
             bailTv.setTextColor(GOLD); bailTv.setTextSize(11); bailTv.setGravity(Gravity.CENTER);
-            bailTv.setBackground(ui.box(0xFF1A1400,6,GOLD,2)); bailTv.setPadding(10,8,10,8);
+            bailTv.setBackground(ui.box(CARD,6,GOLD,2)); bailTv.setPadding(10,8,10,8);
             LinearLayout.LayoutParams bl=new LinearLayout.LayoutParams(-1,-2); bl.setMargins(0,0,0,6); bailTv.setLayoutParams(bl);
             root.addView(bailTv);
         }
@@ -1408,7 +1229,7 @@ private boolean lastTapOk;
                         ? Loc.t("hold a champ's name below to mark prey", "아래에서 챔피언 이름을 길게 눌러 사냥감 지정")
                         : Loc.t("auto-buys: ", "자동 구매: ")+joinNames(huntList);
                 LinearLayout huntBtn=ritualBtn(Loc.t("\u2726 BEGIN THE HUNT \u00b7 AUTO-BUY", "\u2726 사냥 시작 · 자동 구매"),huntSub,
-                        accAvail&&!huntList.isEmpty()?0xFF1A1400:0xFF0D0909,
+                        accAvail&&!huntList.isEmpty()?CARD:0xFF0D0909,
                         accAvail&&!huntList.isEmpty()?GOLD:DIM, accAvail&&!huntList.isEmpty());
                 LinearLayout.LayoutParams hbl=new LinearLayout.LayoutParams(-1,-2); hbl.setMargins(0,0,0,4); huntBtn.setLayoutParams(hbl);
                 huntBtn.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){
@@ -1625,7 +1446,7 @@ private boolean lastTapOk;
             public void onClick(View v){
                 if(armed){ pool.resetPool(); buzz(); showPanel(); return; }
                 armed=true; rp.setText(Loc.t("CONFIRM RESET POOL  (tap again)","풀 초기화 확인  (한 번 더 탭)"));
-                rp.setTextColor(BLOODL); rp.setBackground(ui.box(0xFF1A0806,6,BLOODL,2));
+                rp.setTextColor(Kit.WARN); rp.setBackground(ui.box(CARD,6,BLOODL,2));
                 rp.postDelayed(new Runnable(){ public void run(){
                     armed=false; rp.setText(Loc.t("RESET POOL","풀 초기화"));
                     rp.setTextColor(DIM); rp.setBackground(ui.box(CARD,6,EDGE,1));
@@ -1637,7 +1458,7 @@ private boolean lastTapOk;
         // big done button
         Button done=new Button(this); done.setText(Loc.t("DONE","완료")); done.setAllCaps(false);
         done.setBackground(ui.box(BLOOD,6,BLOODL,2)); done.setTextColor(BONE); done.setTextSize(15); done.setTypeface(null, android.graphics.Typeface.BOLD);
-        done.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){ itemA=-1; itemB=-1; closePanel(); } });
+        done.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){ closePanel(); } });
         LinearLayout.LayoutParams dl=new LinearLayout.LayoutParams(-1,-2); dl.setMargins(0,14,0,0); done.setLayoutParams(dl);
         root.addView(done);
     }
@@ -1696,7 +1517,7 @@ private boolean lastTapOk;
                 :Loc.t("⚔ TOCKER'S TRIALS — PvE co-op: streak, HP and elimination advice below doesn't apply",
                         "⚔ 토커스 트라이얼 — PvE 협동: 아래 연승·체력·탈락 조언은 적용되지 않습니다"));
             gmb.setTextColor(GOLD); gmb.setTextSize(ui.ts(10)); gmb.setPadding(10,8,10,8);
-            gmb.setBackground(ui.box(0xFF1A1400,6,GOLD,1));
+            gmb.setBackground(ui.box(CARD,6,GOLD,1));
             LinearLayout.LayoutParams gmbl=new LinearLayout.LayoutParams(-1,-2);
             gmbl.setMargins(0,0,0,8); gmb.setLayoutParams(gmbl);
             root.addView(gmb);
@@ -1718,11 +1539,11 @@ private boolean lastTapOk;
         root.addView(gh);
 
         LinearLayout goldRow=new LinearLayout(this); goldRow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView gMinus=makeAdjBtn("−", 0xFF1A0C0E, BLOODL);
+        TextView gMinus=makeAdjBtn("−", CARD, BLOODL);
         econGoldTv=new TextView(this); econGoldTv.setText(gold+"g");
         econGoldTv.setTextColor(GOLD); econGoldTv.setTextSize(ui.ts(28)); econGoldTv.setTypeface(null, android.graphics.Typeface.BOLD);
         econGoldTv.setGravity(Gravity.CENTER); econGoldTv.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1f));
-        TextView gPlus=makeAdjBtn("+", 0xFF1A0C0E, BLOODL);
+        TextView gPlus=makeAdjBtn("+", CARD, BLOODL);
 
         // hold-to-repeat: fires immediately on DOWN, then repeats at 80ms after 350ms hold
         gPlus.setOnTouchListener(new View.OnTouchListener(){ public boolean onTouch(View v, MotionEvent e){
@@ -1814,7 +1635,7 @@ private boolean lastTapOk;
             dot.setText(b+"g"); dot.setTextSize(10);
             dot.setTextColor(reached?GOLD:EDGE);
             dot.setTypeface(null, cur?android.graphics.Typeface.BOLD:android.graphics.Typeface.NORMAL);
-            dot.setBackground(ui.box(reached?0xFF1A1400:CARD,4,reached?GOLD:EDGE,reached?2:1));
+            dot.setBackground(ui.box(reached?CARD:CARD,4,reached?GOLD:EDGE,reached?2:1));
             dot.setPadding(6,4,6,4);
             LinearLayout.LayoutParams dl=new LinearLayout.LayoutParams(0,-2,1f); dl.setMargins(2,0,2,0); dot.setLayoutParams(dl);
             econLadderTvs[i]=dot; ladder.addView(dot);
@@ -1839,7 +1660,7 @@ private boolean lastTapOk;
         econStreakTv.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){
             int s=pool.getStreak(); if(s!=0){ pool.setStreak(-s); buzz(); refreshEcon(); }
         }});
-        TextView sW=makeAdjBtn("W", 0xFF0D2210, GREEN);
+        TextView sW=makeAdjBtn("W", CARD, GREEN);
         sW.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){
             int s=pool.getStreak(); pool.setStreak(s<0?1:s+1); buzz(); refreshEcon();
         }});
@@ -1893,7 +1714,7 @@ private boolean lastTapOk;
         TextView wonBtn=new TextView(this); wonBtn.setText(Loc.t("✓  WON  +"+income+"g", "✓  승리  +"+income+"g"));
         wonBtn.setTextColor(0xFF0A1A0A); wonBtn.setTextSize(14); wonBtn.setGravity(Gravity.CENTER);
         wonBtn.setTypeface(null,android.graphics.Typeface.BOLD);
-        wonBtn.setBackground(ui.box(GREEN,8,0xFF3DCC47,2)); wonBtn.setPadding(0,16,0,16);
+        wonBtn.setBackground(ui.box(GREEN,8,GREEN,2)); wonBtn.setPadding(0,16,0,16);
         LinearLayout.LayoutParams wl=new LinearLayout.LayoutParams(0,-2,1f); wonBtn.setLayoutParams(wl);
         wonBtn.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){
             armEconUndo(Loc.t("won","승리"));
@@ -1906,9 +1727,9 @@ private boolean lastTapOk;
         ui.pressFeedback(wonBtn);
         econWonBtnTv=wonBtn;
         TextView lostBtn=new TextView(this); lostBtn.setText(Loc.t("✗  LOST","✗  패배"));
-        lostBtn.setTextColor(BLOODL); lostBtn.setTextSize(14); lostBtn.setGravity(Gravity.CENTER);
+        lostBtn.setTextColor(Kit.WARN); lostBtn.setTextSize(14); lostBtn.setGravity(Gravity.CENTER);
         lostBtn.setTypeface(null,android.graphics.Typeface.BOLD);
-        lostBtn.setBackground(ui.box(0xFF1A0806,8,BLOODL,2)); lostBtn.setPadding(0,16,0,16);
+        lostBtn.setBackground(ui.box(CARD,8,BLOODL,2)); lostBtn.setPadding(0,16,0,16);
         LinearLayout.LayoutParams ll=new LinearLayout.LayoutParams(0,-2,1f); ll.setMargins(8,0,0,0); lostBtn.setLayoutParams(ll);
         lostBtn.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){
             armEconUndo(Loc.t("lost","패배"));
@@ -2022,7 +1843,7 @@ private boolean lastTapOk;
         LinearLayout.LayoutParams lbpl=new LinearLayout.LayoutParams(-1,-2); lbpl.setMargins(0,6,0,0); econLossBtnTv.setLayoutParams(lbpl);
         if(stgForHp>0 && hpDmg>0){
             econLossBtnTv.setText(Loc.t("LOSS  −"+hpDmg+" HP  (stage "+stgForHp+" base)", "패배  −"+hpDmg+" HP  ("+stgForHp+"스테이지 기준)"));
-            econLossBtnTv.setTextColor(BLOODL); econLossBtnTv.setBackground(ui.box(0xFF1A0806,6,BLOODL,2));
+            econLossBtnTv.setTextColor(Kit.WARN); econLossBtnTv.setBackground(ui.box(CARD,6,BLOODL,2));
             econLossBtnTv.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){
                 armEconUndo(Loc.t("hp loss","체력 감소"));
                 int st=pool.getStageNum(); int[] sd=SetData.STAGE_BASE_DMG;
@@ -2100,7 +1921,7 @@ private boolean lastTapOk;
 
         // reset econ button (resets only gold+streak, not pool)
         Button resetEcon=new Button(this); resetEcon.setText(Loc.t("RESET ECON","경제 초기화")); resetEcon.setAllCaps(false);
-        resetEcon.setBackground(ui.box(0xFF1A0C0E,6,BLOOD,2)); resetEcon.setTextColor(ASH); resetEcon.setTextSize(12);
+        resetEcon.setBackground(ui.box(CARD,6,BLOOD,2)); resetEcon.setTextColor(ASH); resetEcon.setTextSize(12);
         resetEcon.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){
             pool.setGold(0); pool.setStreak(0); refreshEcon();
         }});
@@ -2149,7 +1970,7 @@ private boolean lastTapOk;
             int b=brackets[i]; boolean reached=gold>=b; boolean cur=(gold/10)*10==b||(b==50&&gold>=50);
             econLadderTvs[i].setTextColor(reached?GOLD:EDGE);
             econLadderTvs[i].setTypeface(null,cur?android.graphics.Typeface.BOLD:android.graphics.Typeface.NORMAL);
-            econLadderTvs[i].setBackground(ui.box(reached?0xFF1A1400:CARD,4,reached?GOLD:EDGE,reached?2:1));
+            econLadderTvs[i].setBackground(ui.box(reached?CARD:CARD,4,reached?GOLD:EDGE,reached?2:1));
         }
         econStreakTv.setText(streak==0?"—":Math.abs(streak)+(streak>0?"W":"L"));
         econStreakTv.setTextColor(streak>0?GREEN:(streak<0?BLOODL:ASH));
@@ -2192,7 +2013,7 @@ private boolean lastTapOk;
                 int dmgL=stgL>0?sdL[Math.min(stgL,sdL.length-1)]:0;
                 if(stgL>0 && dmgL>0){
                     econLossBtnTv.setText(Loc.t("LOSS  −"+dmgL+" HP  (stage "+stgL+" base)", "패배  −"+dmgL+" HP  ("+stgL+"스테이지 기준)"));
-                    econLossBtnTv.setTextColor(BLOODL); econLossBtnTv.setBackground(ui.box(0xFF1A0806,6,BLOODL,2));
+                    econLossBtnTv.setTextColor(Kit.WARN); econLossBtnTv.setBackground(ui.box(CARD,6,BLOODL,2));
                 } else {
                     econLossBtnTv.setText(Loc.t("LOSS  (set stage first)","패배  (먼저 스테이지 설정)"));
                     econLossBtnTv.setTextColor(DIM); econLossBtnTv.setBackground(ui.box(CARD,6,EDGE,1));
@@ -2291,81 +2112,12 @@ private boolean lastTapOk;
         return tv;
     }
 
-    // ---- GUIDE TAB: sub-tabs for Augments and Items reference ----
+    // ---- live COACH: advice drawn from the last board scan ----
     private void buildGuide(LinearLayout root){
         if(SetData.GODS.length>0) buildGodTracker(root); // Realm of Gods only exists in sets that have gods
-        // sub-tab row
-        LinearLayout gtRow=new LinearLayout(this); gtRow.setPadding(0,0,0,10);
-        String[] gtNames=Loc.ko()?new String[]{"코치","배치","초반","증강","아이템"}:new String[]{"COACH","POSITION","OPENER","AUGMENTS","ITEMS"};
-        for(int i=0;i<gtNames.length;i++){
-            final int gi=i; boolean on=guideTab==gi;
-            TextView gt=new TextView(this); gt.setText(gtNames[i]); gt.setGravity(Gravity.CENTER);
-            gt.setTextColor(on?BONE:ASH); gt.setTextSize(10); gt.setLetterSpacing(0.05f);
-            gt.setTypeface(null,on?android.graphics.Typeface.BOLD:android.graphics.Typeface.NORMAL);
-            gt.setBackground(ui.box(on?BLOOD:CARD,6,on?BLOODL:EDGE,on?2:1)); gt.setPadding(0,12,0,12);
-            LinearLayout.LayoutParams gtl=new LinearLayout.LayoutParams(0,-2,1f); gtl.setMargins(2,0,2,0); gt.setLayoutParams(gtl);
-            gt.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){ guideTab=gi; showPanel(); }});
-            gtRow.addView(gt);
-        }
-        root.addView(gtRow);
-        if(guideTab==0) buildCoach(root);
-        else if(guideTab==1) buildPosition(root);
-        else if(guideTab==2) buildOpener(root);
-        else if(guideTab==3) buildsTab.buildAugments(root);
-        else itemsTab.buildItems(root);
-    }
-
-    // OPENER sub-tab: evergreen early-game tempo/econ arc + item-slam priority.
-    // Static reference (OpenerData) — no scan needed, holds across patches.
-    private void buildOpener(LinearLayout root){
-        ui.addSecHdr(root, Loc.t("EARLY GAME", "초반 운영"), GOLD);
-        int curStg=pool.getStageNum();
-        int curPhaseIdx=curStg>=1?Math.min(curStg-1,OpenerData.PHASES.length-1):-1;
-        for(int pi=0;pi<OpenerData.PHASES.length;pi++){
-            String[] ph=OpenerData.PHASES[pi];
-            boolean here=(pi==curPhaseIdx);
-            LinearLayout card=new LinearLayout(this); card.setOrientation(LinearLayout.VERTICAL);
-            card.setBackground(ui.box(here?0xFF1A1400:CARD,8,here?GOLD:EDGE,here?2:1)); card.setPadding(14,10,14,10);
-            LinearLayout.LayoutParams clp=new LinearLayout.LayoutParams(-1,-2); clp.setMargins(0,0,0,6); card.setLayoutParams(clp);
-            TextView h=new TextView(this); h.setText(ph[0]+(here?Loc.t("   ◀ now","   ◀ 현재"):""));
-            h.setTextColor(GOLD); h.setTextSize(12); h.setTypeface(null,android.graphics.Typeface.BOLD); card.addView(h);
-            TextView b=new TextView(this); b.setText(ph[1]);
-            b.setTextColor(BONE); b.setTextSize(11); b.setLineSpacing(4,1f); b.setPadding(0,3,0,0); card.addView(b);
-            root.addView(card);
-        }
-
-        ui.addSecHdr(root, Loc.t("ITEM SLAM PRIORITY", "아이템 장착 우선순위"), GOLD);
-        // pinned-carry slam hint: surface the carry's actual item plan from the build data
-        String slamPin=pool.getPinned();
-        if(!slamPin.isEmpty()){
-            ChampItemData.Build sb=ChampItemData.get(slamPin);
-            if(sb!=null && sb.items!=null && sb.items.length>0){
-                TextView slamHint=new TextView(this);
-                slamHint.setText(Loc.t("★ ","★ ")+slamPin+Loc.t(" wants:  ", " 추천템:  ")+android.text.TextUtils.join("  ·  ", sb.items));
-                slamHint.setTextColor(VOID); slamHint.setTextSize(11); slamHint.setTypeface(null,android.graphics.Typeface.BOLD);
-                slamHint.setGravity(Gravity.CENTER); slamHint.setBackground(ui.box(GOLD,6,0xFFE8C030,2)); slamHint.setPadding(10,9,10,9);
-                LinearLayout.LayoutParams shl=new LinearLayout.LayoutParams(-1,-2); shl.setMargins(0,0,0,8); slamHint.setLayoutParams(shl);
-                root.addView(slamHint);
-            }
-        }
-        for(String[] s:OpenerData.SLAMS){
-            LinearLayout row=new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL);
-            LinearLayout.LayoutParams rlp=new LinearLayout.LayoutParams(-1,-2); rlp.setMargins(0,1,0,1); row.setLayoutParams(rlp);
-            TextView tag=new TextView(this); tag.setText(s[0]); tag.setGravity(Gravity.CENTER);
-            tag.setTextColor(GOLD); tag.setTextSize(11); tag.setTypeface(null,android.graphics.Typeface.BOLD);
-            LinearLayout.LayoutParams tl=new LinearLayout.LayoutParams(0,-2,0.32f); tl.setMargins(0,0,8,0); tag.setLayoutParams(tl);
-            row.addView(tag);
-            TextView d=new TextView(this); d.setText(s[1]);
-            d.setTextColor(BONE); d.setTextSize(11); d.setLineSpacing(3,1f);
-            d.setLayoutParams(new LinearLayout.LayoutParams(0,-2,0.68f)); row.addView(d);
-            root.addView(row);
-        }
-
-        ui.addSecHdr(root, Loc.t("PRINCIPLES", "원칙"), GOLD);
-        for(String pr:OpenerData.PRINCIPLES){
-            TextView tv=new TextView(this); tv.setText("•  "+pr);
-            tv.setTextColor(BONE); tv.setTextSize(12); tv.setPadding(2,3,2,3); root.addView(tv);
-        }
+        ui.pickRow(root, Loc.ko()?new String[]{"다음 할 일","배치"}:new String[]{"Next move","Position"}, new int[]{0,1}, guideTab, 8,
+            new Ui.PickSetter(){ public void pick(int v){ guideTab=v; showPanel(); }});
+        if(guideTab==1) buildPosition(root); else buildCoach(root);
     }
 
     // Champion names on your board right now, from the most recent scan (auto scan
@@ -2401,7 +2153,7 @@ private boolean lastTapOk;
                 : Loc.t("⚠ Low HP ("+coachHp+").  Prioritize stabilizing before leveling or rolling for upgrades.  Find a 2-star first.", "⚠ 체력 낮음 ("+coachHp+").  레벨업·리롤보다 안정화가 먼저입니다.  먼저 2성을 만드세요."));
             hpWarn.setTextColor(crit?0xFF0A0800:VOID);
             hpWarn.setTextSize(12); hpWarn.setTypeface(null,android.graphics.Typeface.BOLD);
-            hpWarn.setGravity(Gravity.CENTER); hpWarn.setBackground(ui.box(crit?BLOODL:GOLD,8,crit?BLOODL:0xFFE8C030,2));
+            hpWarn.setGravity(Gravity.CENTER); hpWarn.setBackground(ui.box(crit?BLOODL:GOLD,8,crit?BLOODL:GOLD,2));
             hpWarn.setPadding(12,12,12,12);
             LinearLayout.LayoutParams hwl=new LinearLayout.LayoutParams(-1,-2); hwl.setMargins(0,0,0,10); hpWarn.setLayoutParams(hwl);
             root.addView(hpWarn);
@@ -2433,7 +2185,7 @@ private boolean lastTapOk;
             if(carryContest>=2){
                 TextView contWarn=new TextView(this);
                 contWarn.setText(Loc.t("⚠ "+carryContest+" opponents on "+rec.carry+" — 3-star fast or consider pivoting.", "⚠ "+rec.carry+" 경합 "+carryContest+"명 — 빠르게 3성을 노리거나 전환을 고려하세요."));
-                contWarn.setTextColor(BLOODL); contWarn.setTextSize(11); contWarn.setPadding(0,4,0,0); card.addView(contWarn);
+                contWarn.setTextColor(Kit.WARN); contWarn.setTextSize(11); contWarn.setPadding(0,4,0,0); card.addView(contWarn);
             }
 
             int carryCost=Pool.costOf(rec.carry);
@@ -2486,12 +2238,7 @@ private boolean lastTapOk;
                 root.addView(lfRow);
             }
         } else if(!ChampItemData.hasAny()){
-            // Set 19: no verified meta builds/carry tiers yet — say so instead of
-            // showing stale Set 18 carry advice. Econ/board info below still works.
-            ui.notice(root,
-                Loc.t("Set 19 coach builds not loaded yet", "Set 19 코치 빌드 준비 중"),
-                Loc.t("The Set 18 carry/build table was removed for Set 19, and no verified Set 19 best-in-slot or carry-tier source has been checked in yet. Board and econ advice below still works; recommended carries and items return once verified builds are added.",
-                        "Set 18 캐리·빌드 표는 Set 19로 넘어오며 제거했고, 아직 검증된 Set 19 최적 아이템·캐리 등급 출처가 없습니다. 아래 보드·경제 조언은 그대로 동작하며, 검증된 빌드가 추가되면 추천 캐리와 아이템이 다시 표시됩니다."));
+            // no verified builds for this set yet: show nothing rather than a placeholder
         } else {
             TextView t=new TextView(this);
             t.setText(Loc.t("No marked meta carry on your board yet. Itemize your strongest, least-contested unit and look for a carry to commit to.", "보드에 아직 표시된 메타 캐리가 없습니다. 가장 강하고 경합이 적은 유닛에 아이템을 주고, 확정할 캐리를 찾아보세요."));
@@ -2590,7 +2337,7 @@ private boolean lastTapOk;
         String stage=pool.getStageRound();
         ctx.setText(Loc.t("lv ", "Lv ")+pool.getLevel()+"  ·  "+pool.getGold()+"g"+(stage.isEmpty()?"":("  ·  "+stage))
                 +(ChampItemData.hasAny()?Loc.t("  ·  builds: patch ", "  ·  빌드: 패치 ")+ChampItemData.PATCH
-                                        :Loc.t("  ·  builds: not loaded yet", "  ·  빌드: 준비 중")));
+                                        :""));
         ctx.setTextColor(DIM); ctx.setTextSize(10); ctx.setPadding(2,0,2,4); root.addView(ctx);
     }
 
@@ -2623,13 +2370,7 @@ private boolean lastTapOk;
 
         // ---- front / back / flank lists ----
         if(!p.rolesKnown){
-            // Set 19: no verified front/back/flank table yet — omit the map rather
-            // than sorting every unit into the backline by default.
-            ui.addSecHdr(root, Loc.t("PLACEMENT MAP", "배치도"), GOLD);
-            ui.notice(root,
-                Loc.t("Set 19 positions not loaded yet", "Set 19 배치 역할 준비 중"),
-                Loc.t("The Set 18 front/back/flank role table was removed for Set 19, and no verified role mapping has been added yet. The placement map is hidden rather than guessed — the evergreen positioning rules below still apply.", 
-                        "Set 18 전열/후열/측면 역할표는 Set 19로 넘어오며 제거했고, 아직 검증된 역할 분류가 없습니다. 추측 대신 배치도를 숨겼습니다 — 아래의 범용 배치 원칙은 그대로 적용됩니다."));
+            // no verified front/back roles for this set yet: leave the map out
         } else {
             ui.addSecHdr(root, Loc.t("PLACEMENT MAP", "배치도"), GOLD);
             addPlaceRow(root, Loc.t("BACK", "후열"),  p.backline,  GOLD,  Loc.t("hypercarries + casters, far from melee", "하이퍼캐리 + 캐스터, 근접과 최대한 떨어뜨리기"));
@@ -3007,55 +2748,13 @@ private boolean lastTapOk;
         if(tplCount>0){
             TextView clearTpl=new TextView(this); clearTpl.setText(Loc.t("Forget learned sprites", "학습한 스프라이트 삭제"));
             clearTpl.setTextColor(BONE); clearTpl.setTextSize(12); clearTpl.setGravity(Gravity.CENTER);
-            clearTpl.setPadding(0,10,0,10); clearTpl.setBackground(ui.box(0xFF1A0C0E,6,BLOOD,2));
+            clearTpl.setPadding(0,10,0,10); clearTpl.setBackground(ui.box(CARD,6,BLOOD,2));
             LinearLayout.LayoutParams ctll=new LinearLayout.LayoutParams(-1,-2); ctll.setMargins(0,0,0,6); clearTpl.setLayoutParams(ctll);
             clearTpl.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){
                 ChampionTemplates.clearAll(OverlayService.this); mode=4; showPanel();
             }});
             root.addView(clearTpl);
         }
-
-        // divider
-        TextView scanDiv=new TextView(this); scanDiv.setText("────────────────────");
-        scanDiv.setTextColor(EDGE); scanDiv.setTextSize(8);
-        LinearLayout.LayoutParams sdl=new LinearLayout.LayoutParams(-1,-2); sdl.setMargins(0,14,0,14); scanDiv.setLayoutParams(sdl);
-        root.addView(scanDiv);
-
-        ui.addSecHdr(root, Loc.t("TRANSPARENCY", "투명도"), GOLD);
-
-        int alphaPct=Math.round(pool.getAlpha()*100);
-        final TextView alphaLabel=new TextView(this);
-        alphaLabel.setText(alphaPct+"%");
-        alphaLabel.setTextColor(BONE); alphaLabel.setTextSize(13); alphaLabel.setGravity(Gravity.END);
-        LinearLayout.LayoutParams all=new LinearLayout.LayoutParams(-1,-2); all.setMargins(0,0,0,4); alphaLabel.setLayoutParams(all);
-        root.addView(alphaLabel);
-
-        android.widget.SeekBar alphaBar=new android.widget.SeekBar(this);
-        alphaBar.setMax(80); // progress 0-80 maps to 20%-100%
-        alphaBar.setProgress(Math.max(0,alphaPct-20));
-        alphaBar.setProgressTintList(android.content.res.ColorStateList.valueOf(BLOODL));
-        alphaBar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(EDGE));
-        alphaBar.setThumbTintList(android.content.res.ColorStateList.valueOf(BONE));
-        LinearLayout.LayoutParams abl=new LinearLayout.LayoutParams(-1,-2); abl.setMargins(0,0,0,14); alphaBar.setLayoutParams(abl);
-        alphaBar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener(){
-            public void onProgressChanged(android.widget.SeekBar bar, int progress, boolean fromUser){
-                float av=(progress+20)/100f;
-                pool.setAlpha(av);
-                button.setAlpha(av);
-                scheduleDim(); // restart the countdown so next idle uses the new alpha
-                if(panel!=null) panel.setAlpha(av);
-                if(hudGoldView!=null) hudGoldView.setAlpha(av);
-                if(hudXpView!=null) hudXpView.setAlpha(av);
-                alphaLabel.setText((progress+20)+"%");
-            }
-            public void onStartTrackingTouch(android.widget.SeekBar bar){}
-            public void onStopTrackingTouch(android.widget.SeekBar bar){}
-        });
-        root.addView(alphaBar);
-
-        ui.addSecHdr(root, Loc.t("HAPTIC", "진동"), GOLD);
-        ui.pickRow(root, Loc.ko()?new String[]{"켜짐","꺼짐"}:new String[]{"ON","OFF"}, new int[]{1,0}, pool.getHaptic()?1:0, 0,
-            new Ui.PickSetter(){ public void pick(int v){ pool.setHaptic(v==1); showPanel(); }});
 
         ui.addSecHdr(root, Loc.t("IN-GAME HUD", "인게임 HUD"), GOLD);
 
@@ -3106,24 +2805,6 @@ private boolean lastTapOk;
         ui.pickRow(root, Loc.ko()?new String[]{"자동","위","아래"}:new String[]{"Auto","Top","Bottom"}, new int[]{0,1,2}, pool.getShopPos(), 14,
             new Ui.PickSetter(){ public void pick(int v){ pool.setShopPos(v); showPanel(); }});
 
-        ui.addSecHdr(root, Loc.t("OPEN TAB", "시작 탭"), GOLD);
-
-        ui.pickRow(root, Loc.ko()?new String[]{"스마트","항상 풀","마지막 탭"}:new String[]{"smart","always pool","last tab"}, new int[]{0,1,2}, pool.getStartTab(), 0,
-            new Ui.PickSetter(){ public void pick(int v){ pool.setStartTab(v); showPanel(); }});
-
-        // ---- AUTOMATION ----
-        ui.addSecHdr(root, Loc.t("AUTOMATION", "자동화"), GOLD);
-        boolean aso=pool.getAutoScanOnOpen();
-        TextView asoBtn=new TextView(this);
-        asoBtn.setText((aso?"✓ ":"")+Loc.t("auto-scan on open", "열 때 자동 스캔"));
-        asoBtn.setTextColor(BONE); asoBtn.setTextSize(12); asoBtn.setGravity(Gravity.CENTER); asoBtn.setPadding(0,11,0,11);
-        asoBtn.setBackground(ui.box(aso?BLOOD:CARD,6,aso?BLOODL:EDGE,aso?2:1));
-        LinearLayout.LayoutParams asol=new LinearLayout.LayoutParams(-1,-2); asol.setMargins(0,0,0,4); asoBtn.setLayoutParams(asol);
-        asoBtn.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){ pool.setAutoScanOnOpen(!pool.getAutoScanOnOpen()); showPanel(); }});
-        ui.pressFeedback(asoBtn); root.addView(asoBtn);
-        TextView asoHint=new TextView(this); asoHint.setText(Loc.t("a quick tap on the sigil reads gold & level straight away — no SCRY tap (needs the accessibility screenshot)", "문양을 짧게 탭하면 바로 골드·레벨을 읽습니다 — 스캔 버튼 불필요 (접근성 스크린샷 필요)"));
-        asoHint.setTextColor(DIM); asoHint.setTextSize(10); asoHint.setPadding(2,0,2,8); root.addView(asoHint);
-
         boolean sl=pool.getSmartLanding();
         TextView slBtn=new TextView(this);
         slBtn.setText((sl?"✓ ":"")+Loc.t("open results after a scan", "스캔 후 결과 탭 열기"));
@@ -3134,100 +2815,6 @@ private boolean lastTapOk;
         ui.pressFeedback(slBtn); root.addView(slBtn);
         TextView slHint=new TextView(this); slHint.setText(Loc.t("after a scan, jump to the GOLD tab to see what was read instead of staying on SETUP", "스캔 후 설정 탭에 머무르지 않고 골드 탭으로 이동해 결과를 보여줍니다"));
         slHint.setTextColor(DIM); slHint.setTextSize(10); slHint.setPadding(2,0,2,8); root.addView(slHint);
-
-        // ---- AUTO-CLOSE PANEL ----
-        ui.addSecHdr(root, Loc.t("AUTO-CLOSE PANEL", "패널 자동 닫기"), GOLD);
-        TextView acHint=new TextView(this); acHint.setText(Loc.t("closes the panel automatically after this many seconds — matches the planning phase so you never leave it open mid-fight", "이 시간(초)이 지나면 패널이 자동으로 닫힙니다 — 준비 단계에 맞춰 전투 중에 열려 있는 일을 막습니다"));
-        acHint.setTextColor(DIM); acHint.setTextSize(10); acHint.setPadding(2,0,2,8); root.addView(acHint);
-        ui.pickRow(root, Loc.ko()?new String[]{"15초","30초","45초","끔"}:new String[]{"15s","30s","45s","off"}, new int[]{15,30,45,0}, pool.getPanelTimeout(), 0,
-            new Ui.PickSetter(){ public void pick(int v){ pool.setPanelTimeout(v); showPanel(); }});
-
-        // ---- DISPLAY ----
-        ui.addSecHdr(root, Loc.t("DISPLAY", "화면"), GOLD);
-
-        // compact tab row
-        boolean compact=pool.getCompactTabs();
-        LinearLayout ctRow=new LinearLayout(this); ctRow.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams ctrl=new LinearLayout.LayoutParams(-1,-2); ctrl.setMargins(0,0,0,6); ctRow.setLayoutParams(ctrl);
-        TextView ctOn=new TextView(this); ctOn.setText(Loc.t("compact tabs", "탭 이름 숨김"));
-        ctOn.setTextColor(BONE); ctOn.setTextSize(12); ctOn.setGravity(Gravity.CENTER); ctOn.setPadding(0,10,0,10);
-        ctOn.setBackground(ui.box(compact?BLOOD:CARD,6,compact?BLOODL:EDGE,compact?2:1));
-        ctOn.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1f));
-        ctOn.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){ pool.setCompactTabs(!pool.getCompactTabs()); showPanel(); }});
-        ui.pressFeedback(ctOn); ctRow.addView(ctOn);
-        TextView ltOn=new TextView(this); ltOn.setText(Loc.t("large text", "큰 글씨"));
-        boolean large=pool.getLargeText();
-        ltOn.setTextColor(BONE); ltOn.setTextSize(12); ltOn.setGravity(Gravity.CENTER); ltOn.setPadding(0,10,0,10);
-        ltOn.setBackground(ui.box(large?BLOOD:CARD,6,large?BLOODL:EDGE,large?2:1));
-        LinearLayout.LayoutParams ltlp=new LinearLayout.LayoutParams(0,-2,1f); ltlp.setMargins(6,0,0,0); ltOn.setLayoutParams(ltlp);
-        ltOn.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){ pool.setLargeText(!pool.getLargeText()); showPanel(); }});
-        ui.pressFeedback(ltOn); ctRow.addView(ltOn);
-        root.addView(ctRow);
-
-        // panel width
-        ui.pickRow(root, Loc.ko()?new String[]{"슬림","좁게","중간","전체"}:new String[]{"slim","narrow","medium","full"}, new int[]{60,70,78,96}, pool.getPanelWidthPct(), 0,
-            new Ui.PickSetter(){ public void pick(int v){ pool.setPanelWidthPct(v); reopenPanelResized(); }});
-        TextView wHint=new TextView(this); wHint.setText(Loc.t("slim = less game obstruction  ·  full = default", "슬림 = 게임을 덜 가림  ·  전체 = 기본"));
-        wHint.setTextColor(DIM); wHint.setTextSize(10); wHint.setPadding(2,4,2,0); root.addView(wHint);
-
-        // panel height + anchor: a half-height panel pinned top or bottom keeps
-        // the shop (or the board) visible while the panel is open
-        TextView phLbl=new TextView(this); phLbl.setText(Loc.t("PANEL HEIGHT", "패널 높이"));
-        phLbl.setTextColor(ASH); phLbl.setTextSize(10); phLbl.setLetterSpacing(0.08f); phLbl.setPadding(2,12,0,2);
-        root.addView(phLbl);
-        ui.pickRow(root, Loc.ko()?new String[]{"높게","절반"}:new String[]{"tall","half"}, new int[]{86,52}, pool.getPanelHeightPct(), 0,
-            new Ui.PickSetter(){ public void pick(int v){ pool.setPanelHeightPct(v); reopenPanelResized(); }});
-
-        TextView paLbl=new TextView(this); paLbl.setText(Loc.t("PANEL POSITION", "패널 위치"));
-        paLbl.setTextColor(ASH); paLbl.setTextSize(10); paLbl.setLetterSpacing(0.08f); paLbl.setPadding(2,12,0,2);
-        root.addView(paLbl);
-        ui.pickRow(root, Loc.ko()?new String[]{"위","가운데","아래"}:new String[]{"top","middle","bottom"}, new int[]{1,0,2}, pool.getPanelAnchor(), 0,
-            new Ui.PickSetter(){ public void pick(int v){ pool.setPanelAnchor(v); reopenPanelResized(); }});
-        TextView paHint=new TextView(this); paHint.setText(Loc.t("half height + top keeps your shop visible while you read the odds", "절반 높이 + 위 위치면 확률을 보는 동안 상점이 가려지지 않습니다"));
-        paHint.setTextColor(DIM); paHint.setTextSize(10); paHint.setPadding(2,4,2,0); root.addView(paHint);
-
-        // sigil size
-        TextView sigLbl=new TextView(this); sigLbl.setText(Loc.t("SIGIL SIZE", "문양 크기"));
-        sigLbl.setTextColor(ASH); sigLbl.setTextSize(10); sigLbl.setLetterSpacing(0.08f); sigLbl.setPadding(2,12,0,2);
-        root.addView(sigLbl);
-        ui.pickRow(root, Loc.ko()?new String[]{"작게","보통","크게"}:new String[]{"small","normal","large"}, new int[]{80,100,125}, pool.getSigilScalePct(), 0,
-            new Ui.PickSetter(){ public void pick(int v){ pool.setSigilScalePct(v); rebuildButton(); showPanel(); }});
-
-        // accent theme — recolors buttons / highlights / the sigil; each swatch
-        // previews its own bright accent so the choice is visible before tapping
-        TextView thLbl=new TextView(this); thLbl.setText(Loc.t("ACCENT", "강조색"));
-        thLbl.setTextColor(ASH); thLbl.setTextSize(10); thLbl.setLetterSpacing(0.08f); thLbl.setPadding(2,12,0,2);
-        root.addView(thLbl);
-        int curTheme=pool.getAccentTheme();
-        LinearLayout thRow=new LinearLayout(this); thRow.setGravity(Gravity.CENTER_VERTICAL);
-        for(int i=0;i<THEMES.length;i++){
-            final int tv=i; boolean sel=(curTheme==i);
-            int bright=THEMES[i][1];
-            TextView btn=new TextView(this); btn.setText(Loc.ko()?new String[]{"블러드","보이드","어비스","엠버"}[i]:THEME_NAMES[i]);
-            btn.setTextColor(sel?BONE:ASH); btn.setTextSize(11); btn.setGravity(Gravity.CENTER); btn.setPadding(0,10,0,10);
-            // selected = filled with the theme's bright accent; otherwise the
-            // accent is just the border so every option still shows its color
-            btn.setBackground(ui.box(sel?bright:CARD,6,bright,sel?2:2));
-            LinearLayout.LayoutParams blp=new LinearLayout.LayoutParams(0,-2,1f); blp.setMargins(i>0?4:0,0,0,0); btn.setLayoutParams(blp);
-            btn.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){
-                pool.setAccentTheme(tv); repaintTheme();
-            }});
-            ui.pressFeedback(btn); thRow.addView(btn);
-        }
-        root.addView(thRow);
-
-        ui.addSecHdr(root, Loc.t("POSITION", "위치"), GOLD);
-
-        TextView resetPos=new TextView(this); resetPos.setText(Loc.t("Reset button position", "버튼 위치 초기화"));
-        resetPos.setTextColor(BONE); resetPos.setTextSize(12); resetPos.setGravity(Gravity.CENTER);
-        resetPos.setPadding(0,10,0,10);
-        resetPos.setBackground(ui.box(CARD,6,EDGE,1));
-        LinearLayout.LayoutParams rpl=new LinearLayout.LayoutParams(-1,-2); rpl.setMargins(0,0,0,0); resetPos.setLayoutParams(rpl);
-        resetPos.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){
-            btnLp.x=20; btnLp.y=300;
-            try{ wm.updateViewLayout(button,btnLp); }catch(Exception e){}
-        }});
-        root.addView(resetPos);
 
         ui.addSecHdr(root, Loc.t("SMART SCAN", "스마트 스캔"), GOLD);
 
@@ -3302,7 +2889,7 @@ private boolean lastTapOk;
 
         TextView autoCalBtn=new TextView(this); autoCalBtn.setText(Loc.t("AUTO-CALIBRATE FROM BOARD", "보드 기준 자동 캘리브레이션"));
         autoCalBtn.setTextColor(BONE); autoCalBtn.setTextSize(13); autoCalBtn.setGravity(Gravity.CENTER);
-        autoCalBtn.setPadding(0,12,0,12); autoCalBtn.setBackground(ui.box(0xFF0D1A1A,6,0xFF00B0B0,2));
+        autoCalBtn.setPadding(0,12,0,12); autoCalBtn.setBackground(ui.box(CARD,6,EDGE,2));
         LinearLayout.LayoutParams acbl=new LinearLayout.LayoutParams(-1,-2); acbl.setMargins(0,0,0,6); autoCalBtn.setLayoutParams(acbl);
         autoCalBtn.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){ hexAutoCalibrate(); }});
         root.addView(autoCalBtn);
@@ -3468,7 +3055,7 @@ private boolean lastTapOk;
 
         TextView resetCal=new TextView(this); resetCal.setText(Loc.t("RESET", "초기화"));
         resetCal.setTextColor(BONE); resetCal.setTextSize(12); resetCal.setGravity(Gravity.CENTER);
-        resetCal.setPadding(0,10,0,10); resetCal.setBackground(ui.box(0xFF1A0C0E,6,BLOOD,1));
+        resetCal.setPadding(0,10,0,10); resetCal.setBackground(ui.box(CARD,6,BLOOD,1));
         resetCal.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1f));
         resetCal.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){
             if(isPortrait) pool.resetPortraitCalibration(); else pool.resetCalibration();
@@ -4487,6 +4074,9 @@ private boolean lastTapOk;
     // ---- screen scanning ----
 
     private void triggerScan(){
+        showList(false);   // its champion names would be read as shop or bench cards
+        listBack.removeCallbacksAndMessages(null);
+        listBack.postDelayed(new Runnable(){ public void run(){ if(!huntMode && !autoScanPending) showList(true); }}, 6000);
         // Close panel first so TFT is visible when the screenshot runs.
         // 350ms is enough for WindowManager to remove the view before the capture.
         closePanel();
@@ -4547,6 +4137,7 @@ private boolean lastTapOk;
     }
 
     private void applyScanResult(ScreenScanner.ScanResult r){
+        showList(true);
         fastScan.applyScanGold(r.gold);
         if(r.level>=0){ level=r.level; pool.setLevel(r.level); }
         if(!r.stageRound.isEmpty()) pool.setStageRound(r.stageRound);
@@ -4610,9 +4201,10 @@ private boolean lastTapOk;
         autoTapFallbackBoard=null; autoTapBenchProbes=new java.util.ArrayList<>();
         autoScanStartMs=android.os.SystemClock.uptimeMillis();
         closePanel();
+        showList(false);
         teardownStrayOverlays();
-        showStopButton(Loc.t("✦ STOP SCAN","✦ 스캔 중지"));
-        if(btnLabel!=null) btnLabel.setText("...");
+        showStopButton(Loc.t("Stop scan","스캔 멈추기"));
+        
         addScanLog("auto-tap: starting, getting screen size");
         final TFTAccessibilityService svc=TFTAccessibilityService.instance;
         // hide our overlays for the detection shot — the STOP pill or sigil parked
@@ -4672,7 +4264,7 @@ private boolean lastTapOk;
                                 autoTapBoardProbeCount=filteredBoardCount;
                                 addScanLog("auto-tap: "+autoTapProbes.size()+" grid probes "+sw+"x"+sh);
                             }
-                            if(btnLabel!=null) btnLabel.setText("0/"+autoTapProbes.size());
+                            runNote("0/"+autoTapProbes.size());
                             // one-time full-screen OCR pass to grab gold + level before the
                             // tapping starts — these corners are only readable on the board
                             // view (not in the per-probe popup crop), so capture them up front
@@ -4708,6 +4300,7 @@ private boolean lastTapOk;
     @SuppressWarnings("NewApi")
     // A scan that fails before its first probe: undo every bit of start-up state.
     private void autoScanInitFailed(String msg){
+        showList(true);
         setOverlayShotHidden(false);
         autoScanPending=false;
         hideStopButton();
@@ -4768,7 +4361,7 @@ private boolean lastTapOk;
         int cols=7;
         int frontWidth = botRight - botLeft;
         int[] btnLoc=new int[2]; int btnW=0,btnH=0;
-        if(button!=null){ button.getLocationOnScreen(btnLoc); btnW=button.getWidth(); btnH=button.getHeight(); }
+        if(button!=null && button.getVisibility()==View.VISIBLE){ button.getLocationOnScreen(btnLoc); btnW=button.getWidth(); btnH=button.getHeight(); }
         for(int row=3;row>=0;row--){
             for(int col=0;col<cols;col++){
                 int cx=(int)hexes[row][col][0], cy=(int)hexes[row][col][1];
@@ -4947,7 +4540,7 @@ private boolean lastTapOk;
 
             // floating button bbox, to ignore its sigil
             int[] btnLoc=new int[2]; int btnW=0,btnH=0;
-            if(button!=null){ button.getLocationOnScreen(btnLoc); btnW=button.getWidth(); btnH=button.getHeight(); }
+            if(button!=null && button.getVisibility()==View.VISIBLE){ button.getLocationOnScreen(btnLoc); btnW=button.getWidth(); btnH=button.getHeight(); }
 
             int[] px=new int[zw*zh];
             bmp.getPixels(px,0,zw,leftExtreme,zoneTop,zw,zh);
@@ -5212,7 +4805,7 @@ private boolean lastTapOk;
             autoTapConsecutiveMisses=0;
             addScanLog("auto-tap: bench phase");
         }
-        if(btnLabel!=null) btnLabel.setText(autoTapIndex+"/"+autoTapProbes.size());
+        runNote(autoTapIndex+"/"+autoTapProbes.size());
         int[] pt=autoTapProbes.get(autoTapIndex);
         final float px=pt[0], py=pt[1];
         autoTapShotRetry=0;
@@ -5323,7 +4916,7 @@ private boolean lastTapOk;
         int w=bmp.getWidth(), h=bmp.getHeight();
         int cs=Math.max(48, h*9/100); // crop edge: ~9% of screen height, covers the sprite
         int[] btnLoc=new int[2]; int btnW=0,btnH=0;
-        if(button!=null){ button.getLocationOnScreen(btnLoc); btnW=button.getWidth(); btnH=button.getHeight(); }
+        if(button!=null && button.getVisibility()==View.VISIBLE){ button.getLocationOnScreen(btnLoc); btnW=button.getWidth(); btnH=button.getHeight(); }
         for(int[] u : units){
             ChampionTemplates.BoardMatch m=null;
             try{
@@ -5366,7 +4959,7 @@ private boolean lastTapOk;
             pool.add(name,1);
             autoScanResults.add(name);
             addScanLog("auto-tap: +"+name);
-            if(btnLabel!=null) btnLabel.setText("+"+name.split(" ")[0]);
+            runNote("+"+SetData.label(name));
             if(sourceBmp!=null){
                 final android.graphics.Rect bounds=r.detectedPopupBounds;
                 final int spriteSize=Math.max(48, autoTapScreenH*9/100);
@@ -5453,7 +5046,7 @@ private boolean lastTapOk;
                     autoTapConsecutiveMisses=0;
                     addScanLog("auto-tap: smart positions all empty, switching to calibrated grid ("
                             +autoTapBoardProbeCount+" probes)");
-                    if(btnLabel!=null) btnLabel.setText("0/"+autoTapProbes.size());
+                    runNote("0/"+autoTapProbes.size());
                 } else if(autoTapConsecutiveMisses>=8){
                     autoTapIndex=autoTapBoardProbeCount-1;
                     autoTapConsecutiveMisses=0;
@@ -5516,12 +5109,13 @@ private boolean lastTapOk;
     }
 
     private void finishAutoTapScan(){
+        showList(true);
         autoScanPending=false;
         autoTapHandler.removeCallbacksAndMessages(null);
         hideStopButton();
         teardownStrayOverlays();
         setOverlaysTouchable(true);
-        if(btnLabel!=null) btnLabel.setText(Loc.t("SCRY","스캔"));
+        runNote("");
         // one self-scry commits everything: gold, level, XP, stage (champs
         // were committed per probe as they were identified)
         fastScan.applyScanGold(autoScanGold);
@@ -5611,7 +5205,7 @@ private boolean lastTapOk;
     // underneath from detection. Hidden for the one-shot detection captures and
     // restored in the shot callback. Alpha (not visibility) so no relayout.
     private void setOverlayShotHidden(boolean hidden){
-        try{ if(button!=null)      button.setAlpha(hidden?0f:1f); }catch(Exception e){}
+        try{ if(button!=null)      button.setAlpha(hidden?0f:pool.getAlpha()); }catch(Exception e){}
         try{ if(stopBtnView!=null) stopBtnView.setAlpha(hidden?0f:0.97f); }catch(Exception e){}
         try{ if(hudGoldView!=null) hudGoldView.setAlpha(hidden?0f:1f); }catch(Exception e){}
         try{ if(hudXpView!=null)   hudXpView.setAlpha(hidden?0f:1f); }catch(Exception e){}
@@ -5623,14 +5217,16 @@ private boolean lastTapOk;
         if(hidden) boardHandler.postDelayed(shotHiddenWatchdog, 8000); // auto-tap scan re-arms between shots
     }
 
+    // What a running scan or hunt has got to, shown on its stop button.
+    private String stopLabel="";
+    private void runNote(String note){
+        if(stopBtnView instanceof TextView) ((TextView)stopBtnView).setText(note.isEmpty()?stopLabel:stopLabel+"  "+note);
+    }
     private void showStopButton(final String label){
         hideStopButton();
-        final TextView b=new TextView(this);
-        b.setText(label);
-        b.setTextColor(BONE); b.setTextSize(14); b.setTypeface(null,android.graphics.Typeface.BOLD);
-        b.setGravity(Gravity.CENTER);
-        b.setBackground(ui.box(0xE6B11A22,28,BONE,3));
-        b.setPadding(48,26,48,26);
+        stopLabel=label;
+        final TextView b=kit().button(label, Kit.MAIN, null);
+        b.setPadding(kit().dp(18),0,kit().dp(18),0);
         b.setAlpha(0.97f);
         android.util.DisplayMetrics dm=getResources().getDisplayMetrics();
         final WindowManager.LayoutParams lp=new WindowManager.LayoutParams(-2,-2,wtype(),
@@ -5790,6 +5386,7 @@ private boolean lastTapOk;
         closePanel(); // may have been reopened while the capture dialog was up
         teardownStrayOverlays();
         huntMode=true;
+        showList(false);   // its champion names must never be read as shop cards
         huntBusy=false; huntOcrBusy=false;
         huntBuys.clear();
         huntCooldown.clear();
@@ -5811,8 +5408,8 @@ private boolean lastTapOk;
                 "⛧ 사냥 시작"+(huntFast?" — 빠른 감지":"")
                 +" — 마음껏 리롤하세요, 표시한 챔피언은 자동 구매됩니다. 끝내려면 STOP 탭."),Toast.LENGTH_LONG).show();
 
-        if(btnLabel!=null) btnLabel.setText(Loc.t("HUNT", "사냥"));
-        showStopButton(Loc.t("✦ STOP HUNT", "✦ 사냥 중지"));
+        
+        showStopButton(Loc.t("Stop auto-buy", "자동 구매 멈추기"));
 
         if(huntFast){
             huntPollRunnable=new Runnable(){ public void run(){
@@ -5927,11 +5524,12 @@ private boolean lastTapOk;
 
     private void stopHuntMode(boolean reopenPanel){
         huntMode=false;
+        showList(true);
         if(huntPollRunnable!=null){ boardHandler.removeCallbacks(huntPollRunnable); huntPollRunnable=null; }
         releaseHuntCapture();
         hideStopButton();
         teardownStrayOverlays();
-        if(btnLabel!=null) btnLabel.setText(Loc.t("SCRY","스캔"));
+        runNote("");
         buzzDone();
         addScanLog("hunt: stopped, bought "+huntBuys.size()+" "+huntBuys);
         refreshHud();
@@ -6078,10 +5676,10 @@ private boolean lastTapOk;
                 if(hp==null){ hp=new HuntPending(t,shopBefore); huntPendingBuys.put(name,hp); }
                 hp.taps++; hp.tapMs=t;
                 buzz();
-                if(btnLabel!=null){
-                    btnLabel.setText("+"+name.split(" ")[0]);
+                {
+                    runNote("+"+SetData.label(name));
                     boardHandler.postDelayed(new Runnable(){ public void run(){
-                        if(huntMode&&btnLabel!=null) btnLabel.setText(Loc.t("HUNT","사냥"));
+                        if(huntMode) runNote("");
                     }},1200);
                 }
             }
@@ -6108,20 +5706,12 @@ private boolean lastTapOk;
         // if tap-calibration or grid-adjust was active, cancel it — the overlay will be wrong size
         if(calCaptureView!=null){ calStep=0; hideCalCaptureView(); }
         if(gridAdjustView!=null) hideGridAdjustView();
-        // screen rotated — rebuild panel with fresh dimensions so it fits the new orientation
-        if(panel != null){
-            int savedMode = mode;
-            closePanel();
-            mode = savedMode;
-            showPanel();
-        }
-        // keep floating button on-screen after rotation
-        if(button != null && btnLp != null){
-            android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
-            btnLp.x = Math.min(btnLp.x, dm.widthPixels - 150);
-            btnLp.y = Math.min(btnLp.y, dm.heightPixels - 150);
-            try{ wm.updateViewLayout(button, btnLp); }catch(Exception e){}
-        }
+        // screen rotated: every window goes back to its place for this orientation
+        side.closePop();
+        boolean reopen=panel!=null; int tab=mode;
+        closePanel();
+        rebuildList();
+        if(reopen){ mode=tab; showPanel(); }
         if(hudGoldView != null){
             android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
             // reload each chip's SAVED position for this orientation instead of
@@ -6130,9 +5720,9 @@ private boolean lastTapOk;
             // dragging the pinned gold-read band with it (gold misreads after
             // rotating or exiting the game)
             hudGoldLp.x=pool.getHudPos(hudKey("hud_gx"), dm.widthPixels*84/100);
-            hudGoldLp.y=pool.getHudPos(hudKey("hud_gy"), dm.heightPixels*85/100);
-            hudXpLp.x=pool.getHudPos(hudKey("hud_xx"), dm.widthPixels*4/100);
-            hudXpLp.y=pool.getHudPos(hudKey("hud_xy"), dm.heightPixels*85/100);
+            hudGoldLp.y=pool.getHudPos(hudKey("hud_gy"), dm.heightPixels*80/100);
+            hudXpLp.x=pool.getHudPos(hudKey("hud_xx"), dm.widthPixels*2/100);
+            hudXpLp.y=pool.getHudPos(hudKey("hud_xy"), dm.heightPixels*14/100);
             try{ wm.updateViewLayout(hudGoldView, hudGoldLp); }catch(Exception e){}
             try{ wm.updateViewLayout(hudXpView, hudXpLp); }catch(Exception e){}
         }
@@ -6148,8 +5738,8 @@ private boolean lastTapOk;
         releaseHuntCapture();
         fastScan.releaseScanCapture();
         autoTapHandler.removeCallbacksAndMessages(null);
-        if(glowAnim!=null){ glowAnim.cancel(); glowAnim=null; }
-        dimHandler.removeCallbacksAndMessages(null); dimRunnable=null;
+        listBack.removeCallbacksAndMessages(null);
+        side.closePop();
         panelDismissHandler.removeCallbacksAndMessages(null); panelDismissRunnable=null;
         hideCalCaptureView();
         hideGridAdjustView();
