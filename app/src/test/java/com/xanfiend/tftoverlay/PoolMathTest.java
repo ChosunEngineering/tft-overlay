@@ -19,17 +19,16 @@ public class PoolMathTest {
         assertEquals(10, Pool.toNextBracket(50)); // next 10-bracket from a round number
     }
 
-    @Test public void streakBonusTiersAreAsymmetric(){
+    @Test public void streakBonusIsTheSameForWinsAndLosses(){
         // win streak: +1 @3, +2 @5, +3 @6
         assertEquals(0, Pool.streakBonus(0));
         assertEquals(0, Pool.streakBonus(1));
         assertEquals(1, Pool.streakBonus(3));
         assertEquals(2, Pool.streakBonus(5));
         assertEquals(3, Pool.streakBonus(6));
-        // loss streak pays earlier: +1 @2, +2 @4, +3 @5
-        assertEquals(1, Pool.streakBonus(-2));
-        assertEquals(2, Pool.streakBonus(-4));
-        assertEquals(3, Pool.streakBonus(-5));
+        for(int n=0;n<=10;n++) assertEquals("streak "+n, Pool.streakBonus(n), Pool.streakBonus(-n));
+        assertEquals("two in a row pays nothing yet", 0, Pool.streakBonus(-2));
+        assertEquals(1, Pool.streakBonus(4));
     }
 
     @Test public void expectedIncomeIncludesWinRoundBonus(){
@@ -50,10 +49,9 @@ public class PoolMathTest {
         assertEquals(1, Pool.totalStreakGold(3));
         // 6-win: 0+0+1+1+2+3 = 7
         assertEquals(7, Pool.totalStreakGold(6));
-        // loss streak is symmetric: 2-loss +1@2 -> 1g
-        assertEquals(1, Pool.totalStreakGold(-2));
-        // 5-loss: round1=0, round2=1, round3=1, round4=2, round5=3 -> 7
-        assertEquals(7, Pool.totalStreakGold(-5));
+        // a losing streak earns the same as a winning one
+        assertEquals(0, Pool.totalStreakGold(-2));
+        assertEquals(4, Pool.totalStreakGold(-5));
     }
 
     @Test public void costOfKnownAndUnknown(){

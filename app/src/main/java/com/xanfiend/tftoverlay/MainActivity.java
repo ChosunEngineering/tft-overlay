@@ -2,171 +2,60 @@ package com.xanfiend.tftoverlay;
 
 import android.app.Activity;
 import android.content.Intent;
-import android.graphics.Typeface;
-import android.graphics.drawable.Drawable;
-import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.StateListDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
+import android.view.WindowInsets;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+/**
+ * The screen outside the game: start the overlay, switch on what it needs, pick the
+ * deck, and look things up. Pages replace each other inside this one activity.
+ */
 public class MainActivity extends Activity {
 
-    private static final int VOID   = 0xFF050305;
-    private static final int CARD   = 0xFF100A0F;
-    private static final int BLOOD  = 0xFF8B1A1A;
-    private static final int BLOODL = 0xFFC1121F;
-    private static final int EDGE   = 0xFF3A1028;
-    private static final int BONE   = 0xFFE0D5C0;
-    private static final int GOLD   = 0xFFC9A227;
-    private static final int ASH    = 0xFF7A6B60;
-    private static final int DIM    = 0xFF4A3038;
-    private static final int GREEN  = 0xFF5FA046;
-    private static final int PURP   = 0xFF6B1A6B;
-    private static final int PURPL  = 0xFF9B2A9B;
+    static final int HOME=0, DECK=1, ITEMS=2, TRAITS=3, HELP=4, HOWTO=5, CHANGES=6, LEGAL=7;
 
-    // changelog: major features that don't start with "NEW" but should be highlighted
-    private static final java.util.Set<String> FEATURE_VERS = new java.util.HashSet<>(
-        java.util.Arrays.asList("v1.0", "v1.1", "v1.3", "v1.4", "v1.5", "v1.59"));
+    private Kit k;
+    private Deck deck;
+    private DeckPage deckPage;
+    private Reference reference;
+    private int page=HOME, helpPart=0;
+    private ScrollView scroll;
+    private boolean clearArmed=false;
+    private String updateState="";
+    private static boolean autoCheckedUpdate = false; // once per process, not once per screen rotation
 
-    private int activeTab = 0;
-    private LinearLayout contentArea;
-    private final TextView[] tabViews = new TextView[2];
-
-    @Override protected void onCreate(Bundle s){
-        super.onCreate(s);
-
+    @Override protected void onCreate(Bundle b){
+        super.onCreate(b);
         // overlay any synced set data before the UI reads SetData (set name, etc.)
         RemoteData.loadCachedOrBundled(this);
-
-        // root frame: pattern layer behind scroll
-        FrameLayout frame = new FrameLayout(this);
-        frame.setBackgroundColor(VOID);
-
-        // occult background pattern — DRAWN and tiled across the whole canvas so it
-        // always fills the screen (the old fixed block of glyph-text couldn't reach the
-        // edges of a large tablet, leaving the pattern covering only part of the screen)
-        View pattern = new View(this){
-            @Override protected void onDraw(android.graphics.Canvas c){
-                android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-                p.setStyle(android.graphics.Paint.Style.STROKE);
-                p.setStrokeWidth(1.5f);
-                p.setColor(0x1AC1121F);   // faint blood
-                float step = 60 * getResources().getDisplayMetrics().density;
-                float r = step * 0.30f;
-                int w = getWidth(), hh = getHeight(), rowi = 0;
-                for(float y = step * 0.5f; y < hh + r; y += step, rowi++){
-                    float ox = (rowi % 2 == 0) ? 0 : step * 0.5f;   // brick offset for a star-field feel
-                    for(float x = step * 0.5f + ox; x < w + r; x += step){
-                        drawPentagram(c, p, x, y, r, false);   // no circle — keep the field subtle
-                    }
-                }
-            }
+        k=new Kit(this, 1f);
+        deck=new Deck(this);
+        Reference.Host host=new Reference.Host(){
+            public void rebuild(){ show(page, true); }
+            public boolean wide(){ return getResources().getConfiguration().screenWidthDp>=600; }
         };
-        frame.addView(pattern, new FrameLayout.LayoutParams(-1, -1));
-
-        // animated ember layer: slow-drifting glowing particles behind the content
-        EmberView embers = new EmberView(this);
-        frame.addView(embers, new FrameLayout.LayoutParams(-1, -1));
-
-        ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(0x00000000);
-
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(48, 80, 48, 72);
-        root.setBackgroundColor(0x00000000);
-
-        // hero pentacle — DRAWN blood-red inverted pentagram inside a circle. The old
-        // ⛧ glyph rendered as a gold color-emoji on some devices, ignoring our theme color
-        View sigil = heroPentacle();
-        root.addView(sigil);
-        pulseGlow(sigil);
-
-        // ring of inverted pentagrams under the sigil — DRAWN (not font glyphs) so it
-        // renders identically on every device in our theme color (no missing-glyph boxes)
-        View sigilRing = pentRow(PURPL, 5, 8f);
-        LinearLayout.LayoutParams ringLp = new LinearLayout.LayoutParams(-1, sigilRing.getLayoutParams().height);
-        ringLp.setMargins(0, -2, 0, 0);
-        sigilRing.setLayoutParams(ringLp);
-        root.addView(sigilRing);
-
-        TextView title = new TextView(this);
-        title.setText("TFT SCRYER");
-        title.setTextColor(BLOODL); title.setTextSize(30); title.setGravity(Gravity.CENTER);
-        title.setTypeface(null, Typeface.BOLD); title.setLetterSpacing(0.14f);
-        title.setShadowLayer(22,0,0,BLOODL);
-        LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(-1,-2);
-        titleLp.setMargins(0, 8, 0, 0);
-        title.setLayoutParams(titleLp);
-        root.addView(title);
-
-        TextView sub = new TextView(this);
-        sub.setText(SetData.SET_NAME.split(" - ")[0]+Loc.t("  ·  champion pool tracker", "  ·  챔피언 풀 트래커")); // "Set 18 - Enchanted Wilds" -> "Set 18"
-        sub.setTextColor(GOLD); sub.setTextSize(13); sub.setGravity(Gravity.CENTER);
-        sub.setShadowLayer(10,0,0,GOLD);
-        LinearLayout.LayoutParams subl = new LinearLayout.LayoutParams(-1,-2);
-        subl.setMargins(0, 5, 0, 2);
-        sub.setLayoutParams(subl);
-        root.addView(sub);
-
-        TextView ver = new TextView(this);
-        ver.setText(OverlayService.APP_VERSION);
-        ver.setTextColor(DIM); ver.setTextSize(10); ver.setGravity(Gravity.CENTER);
-        root.addView(ver);
-
-        root.addView(divider(28, 20));
-
-        // tab row
-        LinearLayout tabs = new LinearLayout(this);
-        tabs.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams tabsl = new LinearLayout.LayoutParams(-1,-2);
-        tabsl.setMargins(0, 0, 0, 20);
-        tabs.setLayoutParams(tabsl);
-        String[] tabLabels = Loc.ko() ? new String[]{"설정", "변경 기록"} : new String[]{"SETUP", "CHANGELOG"};
-        for(int t = 0; t < tabLabels.length; t++){
-            final int ti = t;
-            TextView tab = new TextView(this); tab.setText(tabLabels[t]);
-            tab.setGravity(Gravity.CENTER); tab.setTextSize(12); tab.setLetterSpacing(0.08f);
-            tab.setPadding(0, 20, 0, 20);
-            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0,-2,1f);
-            tl.setMargins(t==0?0:8, 0, 0, 0);
-            tab.setLayoutParams(tl);
-            tab.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){ activeTab=ti; rebuildContent(); }});
-            pressFeedback(tab);
-            tabViews[t] = tab;
-            tabs.addView(tab);
-        }
-        root.addView(tabs);
-
-        // content area rebuilt on each tab switch
-        contentArea = new LinearLayout(this);
-        contentArea.setOrientation(LinearLayout.VERTICAL);
-        root.addView(contentArea);
-
-        rebuildContent();
-
-        scroll.addView(root);
-        frame.addView(scroll);
-        setContentView(frame);
+        reference=new Reference(host);
+        deckPage=new DeckPage(host, deck, true);
+        getWindow().getDecorView().setBackgroundColor(Kit.INK);
+        getWindow().setStatusBarColor(Kit.INK); getWindow().setNavigationBarColor(Kit.INK);
+        if(b!=null){ page=b.getInt("page",HOME); helpPart=b.getInt("help",0); }
 
         // one-time privacy + permissions disclosure on very first launch
-        Pool prefs = new Pool(this);
-        if(!prefs.getPrivacySeen()) showPrivacyNotice(true);
+        if(!new Pool(this).getPrivacySeen()) showFirstNotice();
 
         // refresh the cached set data in the background for next launch (silent)
         RemoteData.syncAsync(this, null);
 
-        // quiet auto-check on launch: only surfaces a dialog if a newer release
-        // exists; silent on "up to date" or any network error
+        // quiet check on launch: only speaks up when a newer release exists
         if(!autoCheckedUpdate){
             autoCheckedUpdate = true;
             Updater.checkAsync(this, new Updater.CheckCallback(){
@@ -177,300 +66,210 @@ public class MainActivity extends Activity {
             });
         }
     }
+    @Override protected void onSaveInstanceState(Bundle b){ super.onSaveInstanceState(b); b.putInt("page",page); b.putInt("help",helpPart); }
+    // permissions are switched on in the system settings, so look again on every return
+    @Override protected void onResume(){ super.onResume(); show(page, true); }
 
-    private static boolean autoCheckedUpdate = false; // once per process, not once per screen rotation
-
-    @Override protected void onResume(){
-        super.onResume();
-        if(contentArea != null) rebuildContent();
+    @Override public void onBackPressed(){
+        if(page==DECK && deckPage.back()) return;
+        if(page==CHANGES){ show(HOWTO,false); return; }
+        if(page!=HOME){ show(HOME,false); return; }
+        super.onBackPressed();
     }
 
-    private void rebuildContent(){
-        for(int i = 0; i < tabViews.length; i++){
-            boolean on = i == activeTab;
-            tabViews[i].setTextColor(on ? BONE : ASH);
-            tabViews[i].setTypeface(null, on ? Typeface.BOLD : Typeface.NORMAL);
-            tabViews[i].setBackground(shape(on ? BLOOD : CARD, on ? BLOODL : EDGE, 12, on ? 2 : 1));
-            tabViews[i].setShadowLayer(on ? 10 : 0, 0, 0, BLOODL);
+    private void go(int p){ if(p==DECK) deckPage.home(); show(p,false); }
+
+    void show(int p, boolean keepScroll){
+        final int y = keepScroll && scroll!=null ? scroll.getScrollY() : 0;
+        page=p; if(p!=HOME) clearArmed=false;
+        LinearLayout body=k.col();
+        body.setPadding(k.dp(20),k.dp(p==HOME?28:8),k.dp(20),k.dp(28));
+        switch(p){
+            case DECK:   head(body, Loc.t("My deck","내 덱")); deckPage.build(body,k); break;
+            case ITEMS:  head(body, Loc.t("Item recipes","아이템 조합표")); reference.items(body,k); break;
+            case TRAITS: head(body, Loc.t("Traits","특성")); reference.traits(body,k); break;
+            case HELP:   head(body, Loc.t("Early game and positioning","초반 운영과 배치")); help(body); break;
+            case HOWTO:  head(body, Loc.t("How to use, updates","사용 방법과 업데이트")); howTo(body); break;
+            case CHANGES:head(body, Loc.t("Earlier versions","이전 버전 기록")); changes(body); break;
+            case LEGAL:  head(body, Loc.t("Privacy and license","개인정보와 라이선스")); legal(body); break;
+            default:     home(body);
         }
-        contentArea.removeAllViews();
-        if(activeTab == 0) buildSetup();
-        else buildChangelog();
-
-        // soft fade-in for the freshly built tab content
-        contentArea.setAlpha(0f);
-        contentArea.animate().alpha(1f).setDuration(220)
-            .setInterpolator(new android.view.animation.DecelerateInterpolator())
-            .start();
-    }
-
-    // slow ambient glow pulse on the hero sigil
-    private void pulseGlow(final View v){
-        android.animation.ValueAnimator va = android.animation.ValueAnimator.ofFloat(0.55f, 1f);
-        va.setDuration(1800);
-        va.setRepeatMode(android.animation.ValueAnimator.REVERSE);
-        va.setRepeatCount(android.animation.ValueAnimator.INFINITE);
-        va.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
-        va.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener(){
-            public void onAnimationUpdate(android.animation.ValueAnimator a){
-                v.setAlpha((Float)a.getAnimatedValue());
+        scroll=new ScrollView(this); scroll.setFillViewport(true); scroll.setBackgroundColor(Kit.INK);
+        // lines longer than this get hard to follow on a tablet
+        FrameLayout f=new FrameLayout(this);
+        int max=k.sz(640), w=getResources().getDisplayMetrics().widthPixels;
+        f.addView(body, new FrameLayout.LayoutParams(Math.min(max,w), -1, Gravity.CENTER_HORIZONTAL));
+        scroll.addView(f, new FrameLayout.LayoutParams(-1,-1));
+        scroll.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener(){
+            public WindowInsets onApplyWindowInsets(View v, WindowInsets in){
+                v.setPadding(in.getSystemWindowInsetLeft(), in.getSystemWindowInsetTop(), in.getSystemWindowInsetRight(), in.getSystemWindowInsetBottom());
+                return in;
             }
         });
-        va.start();
+        setContentView(scroll);
+        scroll.requestApplyInsets();
+        if(y>0) scroll.post(new Runnable(){ public void run(){ scroll.scrollTo(0,y); }});
     }
 
-    // brief press-down feedback for tappable views, without consuming the click
-    private void pressFeedback(final View v){
-        v.setOnTouchListener(new View.OnTouchListener(){
-            public boolean onTouch(View view, android.view.MotionEvent e){
-                int a = e.getAction();
-                if(a == android.view.MotionEvent.ACTION_DOWN){
-                    view.animate().scaleX(0.96f).scaleY(0.96f).setDuration(80).start();
-                } else if(a == android.view.MotionEvent.ACTION_UP || a == android.view.MotionEvent.ACTION_CANCEL){
-                    view.animate().scaleX(1f).scaleY(1f).setDuration(120)
-                        .setInterpolator(new android.view.animation.OvershootInterpolator()).start();
-                }
-                return false;
-            }
-        });
+    private void head(LinearLayout root, String title){
+        LinearLayout h=k.row();
+        h.addView(k.iconButton(Kit.Icon.BACK, Loc.t("Back","뒤로"), new View.OnClickListener(){ public void onClick(View v){ onBackPressed(); }}));
+        h.addView(k.line(title, 19, Kit.TEXT, true), k.grow(2));
+        LinearLayout.LayoutParams lp=k.wide(8); lp.leftMargin=-k.dp(12); lp.bottomMargin=k.dp(14);
+        root.addView(h, lp);
     }
 
-    private void buildSetup(){
-        boolean granted = canDraw();
-        // Three states: connected (works), stuck (settings say ON but Android never
-        // rebound the service — common right after an app update; needs an OFF/ON
-        // toggle), or plain disabled.
-        boolean accConnected = TFTAccessibilityService.instance != null;
-        boolean accInSettings = isAccessibilityEnabled();
-        boolean accStuck = accInSettings && !accConnected;
-        boolean accEnabled = accConnected;
+    // ---- first page ----
+    private void home(LinearLayout root){
+        root.addView(k.text("TFT Scryer", 27, Kit.TEXT, true), k.wide(8));
+        int champs=0; for(String[] c : SetData.CHAMPS) champs+=c.length;
+        String set=SetData.SET_NAME.split(" - ")[0];
+        root.addView(k.text(Loc.t(set+", patch "+SetData.PATCH+", "+champs+" champions",
+                set.replace("Set ","세트 ")+", 패치 "+SetData.PATCH+", 챔피언 "+champs+"명"), 13.5f, Kit.SUB, false), k.wide(8));
 
-        // ---- permission status cards ----
-        permCard(granted,
-            Loc.t("Overlay permission", "오버레이 권한"),
-            granted ? Loc.t("Draw over other apps is on", "다른 앱 위에 표시 권한이 켜져 있습니다")
-                    : Loc.t("Required to show the sigil over TFT", "TFT 위에 문양을 표시하려면 필요합니다"),
-            granted ? null : new View.OnClickListener(){ public void onClick(View v){
-                startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                    Uri.parse("package:"+getPackageName())));
-            }},
-            granted ? null : Loc.t("Grant permission", "권한 허용"));
+        TextView start=k.button(Loc.t("Start the overlay","오버레이 시작"), Kit.MAIN, new View.OnClickListener(){ public void onClick(View v){ startOverlay(-1); }});
+        start.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, k.sz(18)); start.setMinHeight(k.sz(60));
+        root.addView(start, k.wide(26));
+        TextView hint=k.body(deck.size()==0 ? Loc.t("Pick your deck first and it stays beside the board.","덱을 먼저 골라 두면 게임 옆에 떠 있어요.")
+                                           : Loc.t("Your deck appears beside the board.","누르면 고른 덱이 게임 옆에 떠요."));
+        hint.setGravity(Gravity.CENTER); root.addView(hint, k.wide(10));
 
-        permCard(accEnabled,
-            Loc.t("Accessibility service  (Auto Scan / Board Scan)", "접근성 서비스  (자동 스캔 / 보드 스캔)"),
-            accEnabled
-                ? Loc.t("Silent scan enabled — no app switch needed", "조용한 스캔 사용 중 — 앱을 전환할 필요 없습니다")
-                : accStuck
-                ? Loc.t("Stuck: the switch shows ON but the service is not running. This happens after app updates. Open Accessibility settings and toggle TFT Scryer OFF, then ON again.",
-                        "멈춤: 스위치는 켜짐이지만 서비스가 실행 중이 아닙니다. 앱 업데이트 후 흔히 생깁니다. 접근성 설정에서 TFT Scryer를 껐다가 다시 켜 주세요.")
-                : Loc.t("Android resets this after every update. Takes about 30 seconds to restore.",
-                        "Android가 업데이트마다 이 설정을 초기화합니다. 다시 켜는 데 약 30초면 됩니다."),
-            accEnabled ? null : accStuck ? new View.OnClickListener(){ public void onClick(View v){
-                openAccessibility();
-                toast(Loc.t("Toggle TFT Scryer OFF, then ON again", "TFT Scryer를 껐다가 다시 켜 주세요"));
-            }} : new View.OnClickListener(){ public void onClick(View v){
-                if(Build.VERSION.SDK_INT >= 33){
-                    try{
-                        Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
-                        i.setData(Uri.parse("package:"+getPackageName()));
-                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(i);
-                        toast(Loc.t("Allow restricted settings, then go to Accessibility", "제한된 설정 허용 후 접근성으로 이동하세요"));
-                    }catch(Exception e){ openAccessibility(); }
-                } else { openAccessibility(); }
-            }},
-            accEnabled ? null
-                : accStuck ? Loc.t("Fix: toggle OFF then ON", "해결: 껐다가 다시 켜기")
-                : (Build.VERSION.SDK_INT >= 33 ? Loc.t("Step 1: App settings", "1단계: 앱 설정") : Loc.t("Enable Accessibility", "접근성 사용")));
+        // permissions: only what is missing asks for anything
+        boolean draw=canDraw();
+        LinearLayout card=k.col(); card.setBackground(k.fill(Kit.RAISED,14)); card.setPadding(k.dp(16),k.dp(6),k.dp(16),k.dp(6));
+        card.addView(permission(draw, Loc.t("Show over other apps","다른 앱 위에 표시"), Loc.t("Needed to show the list","목록을 띄우는 데 필요해요"),
+            new View.OnClickListener(){ public void onClick(View v){
+                startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:"+getPackageName()))); }}));
+        root.addView(card, k.wide(24));
 
-        if(!accEnabled && !accStuck && Build.VERSION.SDK_INT >= 33){
-            contentArea.addView(btn(Loc.t("Step 2: Accessibility settings", "2단계: 접근성 설정"), new View.OnClickListener(){
-                public void onClick(View v){ openAccessibility(); }
-            }));
+        int n=deck.size();
+        LinearLayout menu=k.col(); root.addView(menu, k.wide(18));
+        item(menu, Loc.t("My deck","내 덱"), n==0?Loc.t("empty","비어 있음"):Loc.t(n+" champions","챔피언 "+n+"명"), DECK);
+        item(menu, Loc.t("Item recipes","아이템 조합표"), null, ITEMS);
+        item(menu, Loc.t("Traits","특성"), null, TRAITS);
+        item(menu, Loc.t("Early game and positioning","초반 운영과 배치"), null, HELP);
+        menu.addView(k.menuRow(Loc.t("List size and settings","목록 크기와 설정"), null, null, true, new View.OnClickListener(){ public void onClick(View v){ startOverlay(OverlayService.TAB_SETTINGS); }}));
+        menu.addView(k.rule());
+        final Pool pool=new Pool(this);
+        if(!pool.isEmpty()){
+            menu.addView(k.menuRow(clearArmed?Loc.t("Tap again to clear","한 번 더 누르면 지워요"):Loc.t("Clear the last game's records","지난 게임 기록 지우기"), null,
+                Loc.t(pool.seenSorted().size()+" recorded", pool.seenSorted().size()+"명 기록됨"), true, new View.OnClickListener(){ public void onClick(View v){
+                    if(clearArmed){ pool.reset(); clearArmed=false; stopService(new Intent(MainActivity.this, OverlayService.class)); toast(Loc.t("Cleared","지웠어요")); }
+                    else clearArmed=true;
+                    show(HOME,true);
+                }}));
+            menu.addView(k.rule());
         }
+        item(menu, Loc.t("How to use, updates","사용 방법과 업데이트"), null, HOWTO);
 
-        // ---- passive integrity heads-up (informational, never blocks) ----
+        root.addView(new View(this), new LinearLayout.LayoutParams(1,0,1f));
+        TextView credit=k.text(Loc.t("Based on RvxDevLV/tft-overlay by @xanfiend\nMIT license and privacy","원본 앱 RvxDevLV/tft-overlay, @xanfiend\nMIT 라이선스와 개인정보 안내"), 12.5f, Kit.SUB, false);
+        credit.setLineSpacing(0,1.35f); credit.setMinHeight(k.sz(48)); credit.setGravity(Gravity.CENTER_VERTICAL);
+        credit.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){ go(LEGAL); }});
+        root.addView(credit, k.wide(20));
+    }
+    private void item(LinearLayout menu, String title, String state, final int p){
+        menu.addView(k.menuRow(title, null, state, true, new View.OnClickListener(){ public void onClick(View v){ go(p); }}));
+        menu.addView(k.rule());
+    }
+    private View permission(boolean on, String title, String why, View.OnClickListener fix){
+        LinearLayout r=k.row(); r.setMinimumHeight(k.sz(64));
+        r.addView(new Kit.Icon(this, on?Kit.Icon.CHECK:Kit.Icon.ALERT, on?Kit.GOOD:Kit.WARN), k.box(k.sz(22), k.sz(22), 0));
+        LinearLayout t=k.col(); t.addView(k.text(title, 15, Kit.TEXT, true)); t.addView(k.body(why), k.wide(4)); t.setPadding(0,k.dp(8),0,k.dp(8));
+        r.addView(t, k.grow(14));
+        if(on) r.addView(k.line(Loc.t("On","켜짐"), 13.5f, Kit.GOOD, true), k.wrap(10));
+        else r.addView(k.button(Loc.t("Turn on","켜기"), Kit.MAIN, fix), k.wrap(10));
+        return r;
+    }
+
+    private void startOverlay(int tab){
+        if(!canDraw()){ toast(Loc.t("Turn on Show over other apps first","먼저 다른 앱 위에 표시를 켜 주세요")); return; }
+        Intent svc=new Intent(this, OverlayService.class).putExtra(OverlayService.EXTRA_TAB, tab);
+        if(Build.VERSION.SDK_INT>=26) startForegroundService(svc); else startService(svc);
+        if(tab<0){ toast(Loc.t("The list is on. Open TFT.","목록을 띄웠어요. TFT로 가세요.")); moveTaskToBack(true); }
+    }
+
+    // ---- other pages ----
+    private void help(LinearLayout root){
+        root.addView(k.choices(Loc.ko()?new String[]{"초반 운영","배치"}:new String[]{"Early game","Positioning"}, new int[]{0,1}, helpPart,
+            new Kit.Pick(){ public void pick(int v){ helpPart=v; show(HELP,true); }}), k.wide(0));
+        LinearLayout p=k.col(); root.addView(p, k.wide(14));
+        if(helpPart==0) reference.opening(p,k,0); else reference.positions(p,k);
+    }
+    private void howTo(LinearLayout root){
+        String[][] tips=Loc.ko()?new String[][]{
+            {"게임 전에 덱 고르기","챔피언을 고르고 맡은 역할, 목표 별, 아이템을 넣어 두세요. 메모도 적을 수 있어요."},
+            {"챔피언 누르기","목록에서 이름을 누르면 아이템과 조합 재료가 나와요."},
+            {"목록 옮기기","목록 맨 윗줄을 누른 채 끌면 돼요. 화면 아래 칸에 놓으면 꺼져요."},
+            {"글씨가 작으면","목록 크기와 설정에서 크게로 바꾸세요."},
+        }:new String[][]{
+            {"Pick a deck before the game","Choose champions, their part, the star to aim for and their items. You can add a note."},
+            {"Tap a champion","The list opens a card with the items and what they are made of."},
+            {"Move the list","Hold the strip at its top and drag. Drop it on the box at the bottom to switch it off."},
+            {"Text too small?","Pick a larger size under List size and settings."},
+        };
+        for(String[] t : tips){ root.addView(k.heading(t[0]), k.wide(12)); root.addView(k.body(t[1]), k.wide(5)); }
+        root.addView(k.rule(), ruleTop(20));
+        root.addView(k.menuRow(Loc.t("Check for an update","업데이트 확인"), null, updateState.isEmpty()?OverlayService.APP_VERSION:updateState, true, new View.OnClickListener(){ public void onClick(View v){ checkUpdate(); }}));
+        root.addView(k.rule());
+        root.addView(k.menuRow(Loc.t("Earlier versions","이전 버전 기록"), null, null, true, new View.OnClickListener(){ public void onClick(View v){ go(CHANGES); }}));
         // Only shown when something looks off, so a normal device stays uncluttered.
         if(!DeviceIntegrity.looksClean()){
-            boolean rooted = DeviceIntegrity.isRooted();
-            String what = rooted && DeviceIntegrity.isEmulator() ? Loc.t("Rooted device / emulator", "루팅된 기기 / 에뮬레이터")
-                        : rooted ? Loc.t("Rooted device", "루팅된 기기") : Loc.t("Emulator", "에뮬레이터");
-            noticeCard("⚠  " + what + Loc.t(" detected", " 감지됨"),
-                Loc.t("Heads up only — nothing is blocked and nothing is reported (the app never sends this anywhere). "
-                + "On a rooted or emulated device a sideloaded build is easier to tamper with, so only install TFT Scryer "
-                + "from the project's own GitHub releases. The app works exactly the same.",
-                "참고용 안내입니다 — 차단되거나 전송되는 것은 없습니다 (이 앱은 어떤 정보도 보내지 않습니다). "
-                + "루팅·에뮬레이터 기기에서는 사이드로드 빌드가 변조되기 쉬우므로 프로젝트의 GitHub 릴리스에서만 "
-                + "TFT Scryer를 설치해 주세요. 기능은 완전히 동일합니다."));
+            root.addView(k.rule());
+            root.addView(k.body(Loc.t("This looks like a rooted phone or an emulator. Everything works the same, but install this app only from its own GitHub releases page.",
+                "루팅된 폰이나 에뮬레이터로 보여요. 기능은 똑같지만, 앱은 이 프로젝트의 GitHub 릴리스에서만 설치해 주세요.")), k.wide(14));
         }
+    }
+    private LinearLayout.LayoutParams ruleTop(int top){ LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1, Math.max(1,k.dp(1))); p.topMargin=k.dp(top); return p; }
 
-        contentArea.addView(divider(8, 12));
-
-        // main action
-        contentArea.addView(btnPrimary(Loc.t("⛧  Start Overlay", "⛧  오버레이 시작"), new View.OnClickListener(){
-            public void onClick(View v){
-                if(!canDraw()){ toast(Loc.t("Grant overlay permission first", "먼저 오버레이 권한을 허용해 주세요")); return; }
-                Intent svc=new Intent(MainActivity.this, OverlayService.class);
-                if(android.os.Build.VERSION.SDK_INT>=26) startForegroundService(svc);
-                else startService(svc);
-                toast(Loc.t("Overlay started — switch to TFT.", "오버레이 시작됨 — TFT로 전환하세요."));
-                moveTaskToBack(true);
+    private void checkUpdate(){
+        setUpdate(Loc.t("Checking","확인 중"));
+        Updater.checkAsync(this, new Updater.CheckCallback(){
+            public void onResult(boolean available, String latest){
+                setUpdate(available ? Loc.t("v"+latest+" is out","v"+latest+" 나옴") : Loc.t("Up to date","최신이에요"));
+                if(available) Updater.promptAndInstall(MainActivity.this, latest);
             }
-        }));
+            public void onNoRelease(){ setUpdate(Loc.t("Nothing released yet","아직 나온 버전 없음")); }
+            public void onError(String msg){ setUpdate(""); toast(Loc.t("Couldn't check: ","확인하지 못했어요: ")+msg); }
+        });
+    }
+    private void setUpdate(String t){ updateState=t; if(page==HOWTO) show(HOWTO,true); }
 
-        contentArea.addView(btnDestructive(Loc.t("×  Stop overlay + reset pool", "×  오버레이 중지 + 풀 초기화"), new View.OnClickListener(){
-            public void onClick(View v){
-                stopService(new Intent(MainActivity.this, OverlayService.class));
-                new Pool(MainActivity.this).reset();
-                toast(Loc.t("Stopped and pool cleared", "중지하고 풀을 초기화했습니다"));
-            }
-        }));
-
-        // ---- updates ----
-        final TextView updBtn = btn(Loc.t("⟳  Check for updates", "⟳  업데이트 확인"), null);
-        updBtn.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){
-            updBtn.setText(Loc.t("⟳  Checking…", "⟳  확인 중…"));
-            Updater.checkAsync(MainActivity.this, new Updater.CheckCallback(){
-                public void onResult(boolean available, String latest){
-                    if(available){ updBtn.setText(Loc.t("⬇  Update to v"+latest, "⬇  v"+latest+"로 업데이트"));
-                        Updater.promptAndInstall(MainActivity.this, latest);
-                    } else { updBtn.setText(Loc.t("✓  Up to date (v"+Updater.installedVersion(MainActivity.this)+")",
-                            "✓  최신 버전입니다 (v"+Updater.installedVersion(MainActivity.this)+")")); }
-                }
-                public void onNoRelease(){
-                    // the fork has no published GitHub Release yet (CI debug artifacts only)
-                    updBtn.setText(Loc.t("✓  No release published yet", "✓  아직 배포된 릴리스가 없습니다"));
-                    toast(Loc.t("No GitHub release yet — use the CI debug APK artifact for now.",
-                            "아직 GitHub 릴리스가 없습니다 — 지금은 CI 디버그 APK 아티팩트를 사용하세요."));
-                }
-                public void onError(String msg){ updBtn.setText(Loc.t("⟳  Check for updates", "⟳  업데이트 확인"));
-                    toast(Loc.t("Update check failed: ", "업데이트 확인 실패: ")+msg); }
-            });
-        }});
-        contentArea.addView(updBtn);
-
-        contentArea.addView(btn(Loc.t("🔒  Privacy & data", "🔒  개인정보 및 데이터"), new View.OnClickListener(){
-            public void onClick(View v){ showPrivacyNotice(false); }
-        }));
-
-        contentArea.addView(divider(14, 16));
-
-        // tips section header
-        TextView tipsHdr = new TextView(this);
-        tipsHdr.setText(Loc.t("⛧  HOW TO USE", "⛧  사용 방법"));
-        tipsHdr.setTextColor(GOLD); tipsHdr.setTextSize(11); tipsHdr.setShadowLayer(8,0,0,GOLD);
-        tipsHdr.setTypeface(null, Typeface.BOLD); tipsHdr.setLetterSpacing(0.1f);
-        LinearLayout.LayoutParams thl = new LinearLayout.LayoutParams(-1,-2);
-        thl.setMargins(0, 0, 0, 10);
-        tipsHdr.setLayoutParams(thl);
-        contentArea.addView(tipsHdr);
-
-        String[][] tips= Loc.ko() ? new String[][]{
-            {"문양 탭","정찰 그리드를 엽니다. 길게 누르면 보드 탭이 열리고, 1.5초 누르면 스캔이 시작됩니다."},
-            {"챔피언 표시","이름을 탭하면 본 1장으로 기록합니다. 숫자를 탭하면 1장을 뺍니다."},
-            {"경합 배지","◉ 배지는 그 유닛을 굴리는 다른 플레이어 수를 보여줍니다."},
-            {"보드 스캔","그리드 탭에서 ‘내 보드’를 누른 뒤 유닛을 하나씩 탭하세요. 이름을 자동으로 읽습니다. 접근성 서비스가 필요합니다(오버레이 설정 탭)."},
-            {"드래그로 닫기","문양을 화면 아래에 나타나는 ✕로 끌어다 놓으세요."},
-        } : new String[][]{
-            {"Tap the sigil","Opens the scout grid. Long-press opens the board tab. Hold 1.5s to trigger a scan."},
-            {"Mark a champion","Tap a name to mark one copy seen. Tap the count to remove one."},
-            {"Contest badge","The ◉ badge shows how many other players are running that unit."},
-            {"Board scan","Tap My Board in the grid tab, then tap each unit. Auto-reads the name. Needs Accessibility service (enable in the Settings tab of the overlay)."},
-            {"Drag to close","Drag the sigil onto the ✕ that appears at the bottom of the screen."},
-        };
-        for(String[] tip : tips){
-            LinearLayout card = new LinearLayout(this);
-            card.setOrientation(LinearLayout.VERTICAL);
-            card.setBackground(shape(CARD, EDGE, 12, 1));
-            card.setPadding(18, 14, 18, 14);
-            LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1,-2);
-            cl.setMargins(0, 0, 0, 8);
-            card.setLayoutParams(cl);
-            TextView tipTitle = new TextView(this); tipTitle.setText(tip[0]);
-            tipTitle.setTextColor(BONE); tipTitle.setTextSize(13); tipTitle.setTypeface(null, Typeface.BOLD);
-            TextView tipBody = new TextView(this); tipBody.setText(tip[1]);
-            tipBody.setTextColor(ASH); tipBody.setTextSize(11); tipBody.setLineSpacing(4,1f);
-            LinearLayout.LayoutParams tbl = new LinearLayout.LayoutParams(-1,-2);
-            tbl.setMargins(0, 3, 0, 0);
-            tipBody.setLayoutParams(tbl);
-            card.addView(tipTitle); card.addView(tipBody);
-            contentArea.addView(card);
+    private void changes(LinearLayout root){
+        if(Loc.ko()) root.addView(k.body("원본 앱의 기록이라 영어예요."), k.wide(0));
+        for(String[] e : Changelog.ENTRIES){
+            root.addView(k.text(e[0].replace("  ·  ","   "), 13.5f, Kit.TEXT, true), k.wide(16));
+            root.addView(k.body(e[1]), k.wide(5));
         }
-
-        contentArea.addView(divider(20, 6));
-        TextView footer = new TextView(this);
-        footer.setText("@xanfiend");
-        footer.setTextColor(DIM); footer.setTextSize(11); footer.setGravity(Gravity.CENTER);
-        contentArea.addView(footer);
+    }
+    private void legal(LinearLayout root){
+        root.addView(k.body(privacyText()), k.wide(0));
+        root.addView(k.heading(Loc.t("License","라이선스")), k.wide(24));
+        root.addView(k.body(Loc.t("MIT License. Copyright (c) 2026 RvX. Original app: RvxDevLV/tft-overlay by @xanfiend. The full text is in the project's LICENSE file.",
+            "MIT License. Copyright (c) 2026 RvX. 원본 앱은 @xanfiend의 RvxDevLV/tft-overlay예요. 전체 문구는 프로젝트의 LICENSE 파일에 있어요.")), k.wide(6));
+        root.addView(k.body(Loc.t("Not made or endorsed by Riot Games.","라이엇 게임즈가 만들거나 보증한 앱이 아니에요.")), k.wide(10));
     }
 
-    private void permCard(boolean ok, String title, String body, View.OnClickListener btnAction, String btnLabel){
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(shape(CARD, ok ? GREEN : BLOOD, 12, ok ? 2 : 1));
-        card.setPadding(20, 16, 20, 16);
-        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1,-2);
-        cl.setMargins(0, 0, 0, 10);
-        card.setLayoutParams(cl);
-        TextView lbl = new TextView(this);
-        lbl.setText((ok ? "✓  " : "✗  ") + title);
-        lbl.setTextColor(ok ? GREEN : BLOODL); lbl.setTextSize(13);
-        lbl.setTypeface(null, Typeface.BOLD); card.addView(lbl);
-        TextView sub = new TextView(this); sub.setText(body);
-        sub.setTextColor(ASH); sub.setTextSize(11);
-        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1,-2);
-        sl.setMargins(0, 4, 0, 0); sub.setLayoutParams(sl);
-        card.addView(sub);
-        if(btnAction != null && btnLabel != null){
-            TextView actionBtn = new TextView(this); actionBtn.setText(btnLabel);
-            actionBtn.setTextColor(BONE); actionBtn.setTextSize(12); actionBtn.setGravity(Gravity.CENTER);
-            actionBtn.setPadding(0, 14, 0, 14);
-            actionBtn.setBackground(shape(BLOOD, BLOODL, 8, 2));
-            LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(-1,-2);
-            al.setMargins(0, 10, 0, 0); actionBtn.setLayoutParams(al);
-            actionBtn.setOnClickListener(btnAction);
-            pressFeedback(actionBtn);
-            card.addView(actionBtn);
-        }
-        contentArea.addView(card);
-    }
-
-    // First-launch privacy & permissions disclosure. firstRun=true marks it seen on
-    // dismiss (and the button is "I understand"); firstRun=false is the re-open from
-    // SETUP (button is "Close"). Built as a themed dialog so it reads on our dark UI.
-    private void showPrivacyNotice(final boolean firstRun){
-        ScrollView sv = new ScrollView(this);
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setBackgroundColor(VOID);
-        box.setPadding(56, 48, 56, 24);
-
-        TextView h = new TextView(this);
-        h.setText(Loc.t("PRIVACY & PERMISSIONS", "개인정보 및 권한 안내"));
-        h.setTextColor(BLOODL); h.setTextSize(17); h.setTypeface(null, Typeface.BOLD);
-        h.setLetterSpacing(0.08f);
-        box.addView(h);
-
-        TextView body = new TextView(this);
-        body.setText(Loc.ko()
+    private static String privacyText(){
+        return Loc.ko()
           ? "TFT Scryer는 기기 안에서만 실행됩니다. 계정, 분석 도구, 광고, 제3자 서비스가 없습니다. "
-          + "풀·골드·설정은 이 휴대폰에만 저장됩니다.\n\n"
+          + "고른 덱과 기록, 설정은 이 휴대폰에만 저장됩니다.\n\n"
           + "사용하는 것\n"
-          + "•  다른 앱 위에 표시 — TFT 위에 문양과 패널을 띄웁니다.\n"
-          + "•  접근성 서비스 — 스캔과 자동 구매 중 조용히 스크린샷을 찍고 탭합니다. "
-          + "스크린샷은 기기 안에서 챔피언/골드 OCR로만 읽히며 휴대폰 밖으로 나가지 않습니다.\n"
+          + "•  다른 앱 위에 표시 — TFT 위에 목록과 창을 띄웁니다.\n"
+          + "•  접근성 서비스 — 지금 버전에서는 쓰지 않습니다. 게임 화면을 읽거나 대신 누르지 않으니 켜지 마세요.\n"
           + "•  인터넷 — GitHub에만 접속합니다: 앱 업데이트 확인과 현재 세트 챔피언 데이터 받기. "
           + "그 외에는 아무것도 주고받지 않습니다. 오프라인에서도 완전히 동작하며 네트워크는 선택 사항입니다.\n\n"
           + "절대 하지 않는 것\n"
           + "•  원격 측정, 추적, 충돌 보고 없음.\n"
           + "•  다른 앱이나 개인 데이터 읽기 없음.\n"
           + "•  스크린샷, 게임 상태, 기기 정보를 어디로도 전송하지 않음.\n\n"
-          + "프로젝트의 GitHub 릴리스에서만 설치해 주세요. 이 안내는 설정 탭에서 언제든 다시 볼 수 있습니다."
+          + "프로젝트의 GitHub 릴리스에서만 설치해 주세요. 이 안내는 첫 화면의 개인정보와 라이선스에서 언제든 다시 볼 수 있습니다."
           : "TFT Scryer runs on your device. It has no accounts, no analytics, no ads, "
-          + "and no third-party services. Your pool, gold and settings are stored only on this phone.\n\n"
+          + "and no third-party services. Your deck, records and settings are stored only on this phone.\n\n"
           + "WHAT IT USES\n"
-          + "•  Draw over other apps — to show the sigil and panel on top of TFT.\n"
-          + "•  Accessibility service — to take silent screenshots and tap for you during scans "
-          + "and auto-buy. Screenshots are read on-device for champion/gold OCR and never leave the phone.\n"
+          + "•  Draw over other apps — to show the list and its window on top of TFT.\n"
+          + "•  Accessibility service — not used by this version. The app doesn't read the game's screen "
+          + "or tap for you, so leave it off.\n"
           + "•  Internet — only to reach GitHub: to check for app updates and to fetch the current "
           + "set's champion data. Nothing else is ever sent or received. The app works fully offline; "
           + "the network is optional.\n\n"
@@ -479,385 +278,22 @@ public class MainActivity extends Activity {
           + "•  No reading other apps or your personal data.\n"
           + "•  No sending screenshots, game state, or device info anywhere.\n\n"
           + "Install only from the project's GitHub releases. You can re-read this any time from the "
-          + "SETUP tab.");
-        body.setTextColor(BONE); body.setTextSize(12); body.setLineSpacing(5,1f);
-        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1,-2);
-        bl.setMargins(0, 16, 0, 0); body.setLayoutParams(bl);
-        box.addView(body);
+          + "first screen.";
+    }
 
+    // First launch only: what the app uses and what it never does, before anything else.
+    private void showFirstNotice(){
+        ScrollView sv=new ScrollView(this);
+        LinearLayout box=k.col(); box.setBackgroundColor(Kit.INK); box.setPadding(k.dp(22),k.dp(22),k.dp(22),k.dp(16));
+        box.addView(k.text(Loc.t("Privacy and permissions","개인정보와 권한 안내"), 19, Kit.TEXT, true));
+        box.addView(k.body(privacyText()), k.wide(14));
         sv.addView(box);
-
-        final android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(this)
-            .setView(sv)
-            .setCancelable(!firstRun)
-            .create();
-
-        TextView ok = new TextView(this);
-        ok.setText(firstRun ? Loc.t("I UNDERSTAND", "확인했습니다") : Loc.t("CLOSE", "닫기"));
-        ok.setGravity(Gravity.CENTER); ok.setTextColor(BONE); ok.setTextSize(14);
-        ok.setTypeface(null, Typeface.BOLD); ok.setPadding(0, 22, 0, 22);
-        ok.setBackground(shape(BLOOD, BLOODL, 12, 2));
-        LinearLayout.LayoutParams ol = new LinearLayout.LayoutParams(-1,-2);
-        ol.setMargins(0, 20, 0, 0); ok.setLayoutParams(ol);
-        ok.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){
-            if(firstRun) new Pool(MainActivity.this).setPrivacySeen(true);
-            dlg.dismiss();
-        }});
-        pressFeedback(ok);
-        box.addView(ok);
-
+        final android.app.AlertDialog dlg=new android.app.AlertDialog.Builder(this).setView(sv).setCancelable(false).create();
+        box.addView(k.button(Loc.t("I understand","확인했어요"), Kit.MAIN, new View.OnClickListener(){ public void onClick(View v){
+            new Pool(MainActivity.this).setPrivacySeen(true); dlg.dismiss(); }}), k.wide(18));
         dlg.show();
-    }
-
-    // amber informational card (no action button) — used for the integrity heads-up
-    private void noticeCard(String title, String body){
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(shape(CARD, GOLD, 12, 1));
-        card.setPadding(20, 16, 20, 16);
-        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1,-2);
-        cl.setMargins(0, 0, 0, 10);
-        card.setLayoutParams(cl);
-        TextView lbl = new TextView(this);
-        lbl.setText(title);
-        lbl.setTextColor(GOLD); lbl.setTextSize(13);
-        lbl.setTypeface(null, Typeface.BOLD); card.addView(lbl);
-        TextView sub = new TextView(this); sub.setText(body);
-        sub.setTextColor(ASH); sub.setTextSize(11); sub.setLineSpacing(4,1f);
-        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1,-2);
-        sl.setMargins(0, 4, 0, 0); sub.setLayoutParams(sl);
-        card.addView(sub);
-        contentArea.addView(card);
-    }
-
-    private void openAccessibility(){
-        try{
-            Intent i = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(i);
-        }catch(Exception e){ android.util.Log.w("TFTScryer","openAccessibility failed: "+e.getMessage()); }
-    }
-
-    private boolean isAccessibilityEnabled(){
-        if(Build.VERSION.SDK_INT < 31) return false;
-        String flat = android.provider.Settings.Secure.getString(
-            getContentResolver(),
-            android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
-        return flat != null && flat.toLowerCase().contains(getPackageName().toLowerCase());
-    }
-
-    private void buildChangelog(){
-        String[][] cl={
-            {"v1.99.84  ·  2026-11-23","Set 18 refresh: corrected shop odds at levels 7 to 9, updated builds and augment tiers, and a warning on those tabs whenever their data falls behind the live patch. Ready for Set 19's special 7-cost champions. Removed the enemy lobby scan, star-level reading and planner scan so the app stays focused on pool tracking and auto-buy. Cleaner launch screen."},
-            {"v1.99.83  ·  2026-11-19","Reliability fixes: the bench read can no longer tap into your panel or a still-open planner, SCRY THE ENEMY gets a STOP button, switching game modes keeps unit recognition in sync, the update prompt no longer appears twice after rotating, and a few rare crashes and stuck states are gone. Leaner code under the hood."},
-            {"v1.99.82  ·  2026-11-19","Updated for Set 18: Enchanted Wilds — new champion roster, pool sizes, traits, positioning roles and champion portraits."},
-            {"v1.99.81  ·  2026-11-09","New EVENT option under GAME MODE for event queues that use their own champion pool. Bench reading now waits for the Team Planner to close first."},
-            {"v1.99.80  ·  2026-07-18","GAME MODE switch in SETUP (Standard, Hyper Roll, Double Up, Tocker's Trials) adapts the economy and pool advice. SCRY MY BOARD now reads the bench as well as the board. SETUP is simpler: advanced options fold away behind MORE SETTINGS."},
-            {"v1.99.79  ·  2026-07-18","POOL tab trait browser: filter champions by trait. The gold and XP chips now remember their position separately for portrait and landscape, so gold keeps reading correctly after you rotate or leave the game."},
-            {"v1.99.77  ·  2026-07-18","Tap-free board scan: SCRY MY BOARD reads your whole board from the Team Planner — no tapping each unit. It works with both planner screens, reads champion names from the cards, and learns what each champion looks like over time."},
-            {"v1.99.71  ·  2026-07-16","More reliable scanning: a measured board grid that lines up in every arena, one-tap AUTO-CALIBRATE, GRID NUDGE for fine-tuning, an alignment report, separate recognition per star level, and taps that register on devices that ignore very short presses."},
-            {"v1.99.50  ·  2026-07-07","Faster scanning and correct gold readings above 99. New undo chip on the GOLD tab, quicker panels, and shortcuts from the glance bar and augment banner."},
-            {"v1.99.43  ·  2026-06-26","Board scans still recognize a unit when one letter of its name is misread, and planner scans pair star levels with the right champions."},
-            {"v1.99.40  ·  2026-06-26","Augment-round banner on the POOL tab, live counts in section headers, and copy buttons for your tracked champions and boards."},
-            {"v1.99.36  ·  2026-06-26","Visual refresh: a glowing occult look across the overlay and the launch screen."},
-            {"v1.99.34  ·  2026-06-26","POOL tracking upgrades: copies left in the pool, 2-star and 3-star progress, buy prompts, contest alerts and a sort toggle. COACH gets board items and contested-carry warnings."},
-            {"v1.99.26  ·  2026-06-25","BUILDS and AUGMENTS refreshed for patch 17.6."},
-            {"v1.99.21  ·  2026-06-24","GOLD tab round tools: one-tap WON / LOST, win-loss record, HP tracking, rounds until elimination, stage timeline and roll budget."},
-            {"v1.99  ·  2026-06-22","One-time privacy and permissions notice on first launch. It plainly states what each permission is for and confirms there are no accounts, no analytics and no tracking, and that nothing is ever sent anywhere. Re-readable any time from SETUP. Disclosure only; no data collection was added."},
-            {"v1.98  ·  2026-06-22","Passive device-integrity heads-up on SETUP: on a rooted device or an emulator it suggests installing only from the official GitHub releases. Informational only — nothing is blocked and nothing is reported; a normal phone shows nothing."},
-            {"v1.97  ·  2026-06-22","Release build hardened and slimmed down. No behavior change."},
-            {"v1.96  ·  2026-06-22","COACH now includes a roll check: your real chance of hitting your recommended carry if you roll at your current gold and level, with a clear ROLL / bank / HOLD call."},
-            {"v1.94 - v1.95  ·  2026-06-22","NEW POSITION tab (under GUIDE). After a scan it sorts your board into a front / back / flank placement map, tells you which corner to hide your carry in and to switch corners each round, and lists the positioning fundamentals that win close rounds. Covers the full Set 17 roster."},
-            {"v1.90 - v1.93  ·  2026-06-21","NEW COACH tab (under GUIDE): after a scan it recommends a comp built around your strongest carry, that carry's best items and a one-line plan, plus a NEXT MOVE econ and tempo call from your gold, level and stage. Plus reliability and launch-screen polish."},
-            {"v1.86 - v1.89  ·  2026-06-21","NEW automatic set updates: a new TFT set no longer needs a new app build. The current set's champion list and pool sizes are fetched from the project's GitHub on launch and cached on your phone, with the built-in data as an offline fallback. Plus launch-screen fixes."},
-            {"v1.74 - v1.85  ·  2026-06-17","NEW BUILDS tab: tap any champion to see the items that are meta on them right now, the comp they carry and a one-line tip. Real itemizers are flagged so you know who to slam items on, and each champion shows its unit tier. Plus scanning accuracy improvements."},
-            {"v1.64 - v1.73  ·  2026-06-16","NEW one-pass board read and one-tap auto-update. Reads your whole board quickly without tapping every unit, adds an optional in-game HUD that keeps your gold, income and gold-to-next-level visible, and lets the app update itself from the project's GitHub — the only feature that uses the network."},
-            {"v1.60 - v1.63  ·  2026-06-12","NEW auto-buy (THE HUNT): mark up to 5 champions you're chasing and the overlay buys them from the shop the moment they appear, so you can reroll freely and never miss your unit. A large on-screen STOP button controls it. Plus the in-game HUD."},
-            {"v1.58 - v1.59  ·  2026-06-11","Redesigned around automatic scanning, plus a big feature update: a roll-down forecast on ODDS (your chance to find 1, 2 or 3 copies if you roll now), one-press reading of level, XP, gold and stage, per-opponent board memory, live trait synergies, a Realm of Gods tracker, remembered augments with tiers and a one-tap new-game reset. Economy math corrected to match real TFT."},
-            {"v1.44 - v1.57  ·  2026-06-11","Game data refreshed for the current TFT patch, plus a long run of scanning reliability and visual polish: scanning is faster and more accurate across devices and screen shapes, with on-screen setup helpers and clearer status."},
-            {"v1.31 - v1.43  ·  2026-06-09","Automatic scanning made faster and more reliable, with many device-specific fixes and smoother overlay animations."},
-            {"v1.9 - v1.30  ·  2026-06-07","Automatic board and opponent scanning introduced and steadily refined — fewer taps, better accuracy, and on-screen calibration tools."},
-            {"v1.6 - v1.8  ·  2026-06-03","Opponent board scanning, wider scan coverage, tighter name matching, and the occult app theme."},
-            {"v1.3 - v1.5  ·  2026-06-02","Silent on-device scanning after a one-time setup, plus board, opponent and bench scan modes."},
-            {"v1.1 - v1.2  ·  2026-05-31","Settings (transparency, haptics, start tab), an economy tab (interest, streak, expected income), the item builder, augment tiers, and the dark launch screen."},
-            {"v1.0  ·  2026-05-30","First release: champion pool tracking with contest badges, a draggable overlay, level memory and recent champions."},
-        };
-        for(String[] entry : cl){
-            // highlight feature releases (gold border + badge); bugfixes stay plain
-            String ver = entry[0].split(" ")[0];
-            boolean feature = entry[1].toUpperCase().startsWith("NEW") || FEATURE_VERS.contains(ver);
-            LinearLayout card = new LinearLayout(this);
-            card.setOrientation(LinearLayout.VERTICAL);
-            card.setBackground(shape(CARD, feature ? GOLD : EDGE, 12, feature ? 2 : 1));
-            card.setPadding(18, 16, 18, 16);
-            LinearLayout.LayoutParams cl2 = new LinearLayout.LayoutParams(-1,-2);
-            cl2.setMargins(0, 0, 0, 8);
-            card.setLayoutParams(cl2);
-            if(feature){
-                TextView badge = new TextView(this); badge.setText(Loc.t("✦ FEATURE", "✦ 기능"));
-                badge.setTextColor(GOLD); badge.setTextSize(9); badge.setTypeface(null, Typeface.BOLD);
-                badge.setLetterSpacing(0.14f); card.addView(badge);
-            }
-            TextView entryVer = new TextView(this); entryVer.setText(entry[0]);
-            entryVer.setTextColor(feature ? GOLD : BONE); entryVer.setTextSize(12); entryVer.setTypeface(null, Typeface.BOLD);
-            LinearLayout.LayoutParams vl = new LinearLayout.LayoutParams(-1,-2);
-            vl.setMargins(0, feature ? 3 : 0, 0, 0); entryVer.setLayoutParams(vl);
-            TextView entryDesc = new TextView(this); entryDesc.setText(entry[1]);
-            entryDesc.setTextColor(ASH); entryDesc.setTextSize(11); entryDesc.setLineSpacing(5,1f);
-            LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1,-2);
-            dl.setMargins(0, 5, 0, 0);
-            entryDesc.setLayoutParams(dl);
-            card.addView(entryVer); card.addView(entryDesc);
-            contentArea.addView(card);
-        }
-
-        contentArea.addView(divider(20, 6));
-        TextView footer = new TextView(this);
-        footer.setText("@xanfiend");
-        footer.setTextColor(DIM); footer.setTextSize(11); footer.setGravity(Gravity.CENTER);
-        contentArea.addView(footer);
-    }
-
-    private TextView btn(String txt, View.OnClickListener l){
-        TextView b = new TextView(this); b.setText(txt); b.setGravity(Gravity.CENTER);
-        b.setTextColor(BONE); b.setTextSize(15); b.setPadding(0,20,0,20);
-        b.setBackground(shape(CARD, EDGE, 12, 1));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1,-2);
-        lp.setMargins(0, 0, 0, 12);
-        b.setLayoutParams(lp);
-        b.setOnClickListener(l); pressFeedback(b); return b;
-    }
-
-    private TextView btnPrimary(String txt, View.OnClickListener l){
-        TextView b = new TextView(this); b.setText(txt); b.setGravity(Gravity.CENTER);
-        b.setTextColor(BONE); b.setTextSize(18); b.setPadding(0,28,0,28);
-        b.setTypeface(null, Typeface.BOLD);
-        b.setBackground(shape(BLOOD, BLOODL, 12, 2));
-        b.setShadowLayer(16,0,0,BLOODL);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1,-2);
-        lp.setMargins(0, 0, 0, 12);
-        b.setLayoutParams(lp);
-        b.setOnClickListener(l); pressFeedback(b); return b;
-    }
-
-    private TextView btnDestructive(String txt, View.OnClickListener l){
-        TextView b = new TextView(this); b.setText(txt); b.setGravity(Gravity.CENTER);
-        b.setTextColor(BLOODL); b.setTextSize(14); b.setPadding(0,18,0,18);
-        b.setBackground(shape(CARD, BLOOD, 12, 1));
-        b.setShadowLayer(8,0,0,BLOODL);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1,-2);
-        lp.setMargins(0, 0, 0, 12);
-        b.setLayoutParams(lp);
-        b.setOnClickListener(l); pressFeedback(b); return b;
-    }
-
-    // subtle vertical gradient (lighter top, darker bottom) with a brightened
-    // pressed state, matching the overlay's button styling
-    private Drawable shape(int fill, int stroke, int radius, int strokeW){
-        GradientDrawable normal=gradFill(fill,stroke,radius,strokeW);
-        GradientDrawable pressed=gradFill(shade(fill,1.35f),stroke,radius,strokeW);
-        StateListDrawable sl=new StateListDrawable();
-        sl.addState(new int[]{android.R.attr.state_pressed}, pressed);
-        sl.addState(new int[]{}, normal);
-        return sl;
-    }
-    private GradientDrawable gradFill(int fill, int stroke, int radius, int strokeW){
-        GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{shade(fill,1.18f), shade(fill,0.85f)});
-        g.setCornerRadius(radius); g.setStroke(strokeW, stroke);
-        return g;
-    }
-    private static int shade(int c, float f){
-        int a=(c>>>24)&0xFF, r=(c>>16)&0xFF, gC=(c>>8)&0xFF, b=c&0xFF;
-        r=Math.min(255,Math.round(r*f)); gC=Math.min(255,Math.round(gC*f)); b=Math.min(255,Math.round(b*f));
-        return (a<<24)|(r<<16)|(gC<<8)|b;
-    }
-
-    private View divider(int top, int bot){
-        View d = pentRow(0x66C1121F, 7, 4.5f);   // muted blood — drawn, can't tofu
-        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, d.getLayoutParams().height);
-        dl.setMargins(0, top, 0, bot);
-        d.setLayoutParams(dl);
-        return d;
-    }
-
-    // A horizontal row of `count` inverted pentagrams (each ringed, Sigil-of-Baphomet
-    // style) drawn on a Canvas in `color`. Drawn vectors instead of unicode glyphs, so
-    // the occult decoration looks the same on every device regardless of its fonts.
-    private View pentRow(final int color, final int count, final float radiusDp){
-        final float density = getResources().getDisplayMetrics().density;
-        final float r = radiusDp * density;
-        final int h = Math.round(r * 2 + 10 * density);
-        View v = new View(this){
-            @Override protected void onDraw(android.graphics.Canvas c){
-                android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-                p.setStyle(android.graphics.Paint.Style.STROKE);
-                p.setStrokeWidth(Math.max(1.5f, r * 0.07f));
-                p.setColor(color);
-                float cy = getHeight() / 2f;
-                for(int i = 0; i < count; i++){
-                    drawPentagram(c, p, getWidth() * (i + 0.5f) / count, cy, r, true);
-                }
-            }
-        };
-        v.setLayoutParams(new LinearLayout.LayoutParams(-1, h));
-        return v;
-    }
-
-    // Inverted pentagram (one point down); `circle` adds the enclosing ring (pentacle).
-    private static void drawPentagram(android.graphics.Canvas c, android.graphics.Paint p,
-                                      float cx, float cy, float r, boolean circle){
-        float[] x = new float[5], y = new float[5];
-        for(int k = 0; k < 5; k++){
-            double a = Math.toRadians(90) + k * 2 * Math.PI / 5;  // 90° start = bottom vertex
-            x[k] = cx + r * (float)Math.cos(a);
-            y[k] = cy + r * (float)Math.sin(a);
-        }
-        android.graphics.Path path = new android.graphics.Path();
-        int[] order = {0, 2, 4, 1, 3};   // {5/2} star: skip one vertex each step
-        path.moveTo(x[order[0]], y[order[0]]);
-        for(int k = 1; k < 5; k++) path.lineTo(x[order[k]], y[order[k]]);
-        path.close();
-        c.drawPath(path, p);
-        if(circle) c.drawCircle(cx, cy, r, p);
-    }
-
-    // Big blood-red pentacle for the launch-screen hero — inverted pentagram in a
-    // circle, drawn so it's always our color (the ⛧ glyph renders as a color emoji
-    // on some fonts), with a slow pulsing glow (GlowPentacleView).
-    private View heroPentacle(){
-        final float density = getResources().getDisplayMetrics().density;
-        final int size = Math.round(128 * density); // a touch bigger to give the glow room
-        View v = new GlowPentacleView(this, size);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
-        lp.gravity = Gravity.CENTER_HORIZONTAL;
-        v.setLayoutParams(lp);
-        return v;
     }
 
     private boolean canDraw(){ return Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this); }
     private void toast(String m){ Toast.makeText(this, m, Toast.LENGTH_SHORT).show(); }
-
-    // Slow-drifting glowing embers behind the launch screen content. The frame
-    // loop runs only while the view is attached and its window is visible, so it
-    // costs nothing once the screen is closed or the app is in the background.
-    private static class EmberView extends View {
-        private static final int N = 26;
-        private final float[] x = new float[N], y = new float[N], r = new float[N],
-                              spd = new float[N], phase = new float[N];
-        private final int[] clr = new int[N];
-        private final android.graphics.Paint p =
-                new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        private final java.util.Random rnd = new java.util.Random();
-        private boolean running = false;
-        private long lastMs;
-        private final Runnable tick = new Runnable(){ public void run(){
-            if(!running) return;
-            step(); invalidate();
-            postDelayed(this, 33);
-        }};
-        EmberView(android.content.Context c){ super(c); }
-        @Override protected void onSizeChanged(int w, int h, int ow, int oh){
-            if(w>0 && h>0) for(int i=0;i<N;i++) seed(i, true);
-        }
-        private void seed(int i, boolean anywhere){
-            int w=getWidth(), h=getHeight(); if(w==0 || h==0) return;
-            x[i]=rnd.nextFloat()*w;
-            y[i]=anywhere ? rnd.nextFloat()*h : h+20;
-            r[i]=2f+rnd.nextFloat()*5f;
-            spd[i]=(0.02f+rnd.nextFloat()*0.05f)*h/1000f; // px per ms, full climb ~20-50s
-            phase[i]=rnd.nextFloat()*6.283f;
-            int pick=rnd.nextInt(10);
-            clr[i]= pick<5 ? BLOODL : pick<8 ? GOLD : PURPL;
-        }
-        private void step(){
-            long now=android.os.SystemClock.uptimeMillis();
-            long dt=lastMs==0 ? 33 : Math.min(80, now-lastMs);
-            lastMs=now;
-            for(int i=0;i<N;i++){
-                y[i]-=spd[i]*dt;
-                x[i]+=(float)Math.sin(now/1400f+phase[i])*0.35f;
-                if(y[i]<-20) seed(i, false);
-            }
-        }
-        @Override protected void onDraw(android.graphics.Canvas c){
-            long now=android.os.SystemClock.uptimeMillis();
-            for(int i=0;i<N;i++){
-                // twinkle: each ember breathes between 45% and 100% of its brightness
-                float tw=(float)(0.45+0.275*(1+Math.sin(now/700f+phase[i]*2)));
-                p.setColor((clr[i]&0x00FFFFFF)|((int)(60*tw)<<24));
-                c.drawCircle(x[i], y[i], r[i]*2.6f, p); // soft outer glow
-                p.setColor((clr[i]&0x00FFFFFF)|((int)(150*tw)<<24));
-                c.drawCircle(x[i], y[i], r[i], p);
-            }
-        }
-        @Override protected void onAttachedToWindow(){
-            super.onAttachedToWindow();
-            running=true; lastMs=0; post(tick);
-        }
-        @Override protected void onDetachedFromWindow(){
-            running=false; removeCallbacks(tick);
-            super.onDetachedFromWindow();
-        }
-        @Override protected void onWindowVisibilityChanged(int v){
-            super.onWindowVisibilityChanged(v);
-            if(v==VISIBLE && !running){ running=true; lastMs=0; post(tick); }
-            else if(v!=VISIBLE && running){ running=false; removeCallbacks(tick); }
-        }
-    }
-
-    // Launch-screen hero pentacle with a slow pulsing blood-red glow. A blurred,
-    // thicker stroke breathes behind a crisp pentagram on top. The frame loop runs
-    // only while attached and visible (same lifecycle guard as EmberView), so the
-    // glow costs nothing once the screen closes or the app backgrounds.
-    private static class GlowPentacleView extends View {
-        private final int size;
-        private final android.graphics.Paint glow =
-                new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        private final android.graphics.Paint line =
-                new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        private boolean running=false;
-        private final Runnable tick=new Runnable(){ public void run(){
-            if(!running) return; invalidate(); postDelayed(this, 33);
-        }};
-        GlowPentacleView(android.content.Context c, int size){
-            super(c);
-            this.size=size;
-            // BlurMaskFilter is unsupported on a hardware-accelerated canvas
-            setLayerType(LAYER_TYPE_SOFTWARE, null);
-            glow.setStyle(android.graphics.Paint.Style.STROKE);
-            glow.setStrokeJoin(android.graphics.Paint.Join.ROUND);
-            glow.setColor(BLOODL);
-            line.setStyle(android.graphics.Paint.Style.STROKE);
-            line.setStrokeJoin(android.graphics.Paint.Join.ROUND);
-            line.setStrokeWidth(Math.max(3f, size*0.035f));
-            line.setColor(BLOODL);
-        }
-        @Override protected void onDraw(android.graphics.Canvas c){
-            long now=android.os.SystemClock.uptimeMillis();
-            float pulse=(float)(0.5+0.5*Math.sin(now/1500.0)); // 0..1, ~3s breath
-            float cx=getWidth()/2f, cy=getHeight()/2f;
-            float r=Math.min(getWidth(), getHeight())*0.40f;
-            // halo: a blurred, thicker stroke whose blur, width and alpha all breathe
-            float blur=size*(0.020f+0.035f*pulse);
-            glow.setStrokeWidth(size*(0.05f+0.03f*pulse));
-            glow.setAlpha((int)(70+150*pulse));
-            glow.setMaskFilter(new android.graphics.BlurMaskFilter(Math.max(1f, blur),
-                    android.graphics.BlurMaskFilter.Blur.NORMAL));
-            drawPentagram(c, glow, cx, cy, r, true);
-            // crisp pentagram on top, brightening slightly at the pulse peak
-            line.setAlpha((int)(200+55*pulse));
-            drawPentagram(c, line, cx, cy, r, true);
-        }
-        @Override protected void onAttachedToWindow(){
-            super.onAttachedToWindow(); running=true; post(tick);
-        }
-        @Override protected void onDetachedFromWindow(){
-            running=false; removeCallbacks(tick); super.onDetachedFromWindow();
-        }
-        @Override protected void onWindowVisibilityChanged(int vis){
-            super.onWindowVisibilityChanged(vis);
-            if(vis==VISIBLE && !running){ running=true; post(tick); }
-            else if(vis!=VISIBLE && running){ running=false; removeCallbacks(tick); }
-        }
-    }
 }

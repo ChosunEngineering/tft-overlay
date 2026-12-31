@@ -20,37 +20,22 @@ adb shell settings put secure show_first_crash_dialog 0
 
 shot(){ sleep 2; adb exec-out screencap -p > "$OUT/$1.png"; echo "saved $1"; }
 
-# sample mid-game state (Set 18), opening on tab $1
-prefs(){
-  cat > /tmp/tft_pool.xml <<EOF
-<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
-<map>
-    <string name="d">Ahri|4|2;Morgana|2|1;Sett|3|0;Karma|5|1;Yorick|6|0;Teemo|3|0;Kayle|2|0;Cassiopeia|3|0;Lillia|1|1</string>
-    <string name="recent">Ahri,Karma,Sett,Morgana,Yorick,Teemo</string>
-    <string name="pinned">Ahri</string>
-    <string name="stage_round">4-2</string>
-    <string name="traits_Ahri">Blossom,Spellweaver</string>
-    <string name="traits_Karma">Blossom,Spellweaver</string>
-    <string name="traits_Sett">Blossom,Brawler</string>
-    <string name="traits_Yorick">Blossom,Juggernaut,Summoner</string>
-    <string name="traits_Morgana">Coven,Invoker</string>
-    <int name="econ_gold" value="42" />
-    <int name="level" value="7" />
-    <int name="xp_cur" value="12" />
-    <int name="xp_need" value="48" />
-    <int name="econ_streak" value="3" />
-    <int name="econ_hp" value="68" />
-    <int name="econ_wins" value="5" />
-    <int name="econ_losses" value="3" />
-    <int name="cfg_start" value="2" />
-    <int name="cfg_lasttab" value="$1" />
-    <int name="cfg_paneltimeout" value="0" />
-    <boolean name="cfg_privacy_seen" value="true" />
-</map>
-EOF
+# a sample deck, the same thing a player would pick by hand
+deck(){
+  python3 - <<'PY'
+import json
+from xml.sax.saxutils import escape
+def u(n,r,s,i=(),m=""): return {"n":n,"r":r,"s":s,"i":list(i),"m":m}
+units=[u("KaiSa",1,3,["Infinity Edge","Last Whisper","Giant Slayer"],"뒷줄 왼쪽 구석, 옆에 브라움"),
+ u("Aurora",2,2),u("Senna",2,2,["Guinsoo's Rageblade"]),u("Braum",3,2,["Warmog's Armor","Gargoyle Stoneplate"]),
+ u("KSante",3,2,["Bramble Vest"]),u("Mel",4,1),u("Lucian",4,2),u("Gnar",4,2)]
+head="<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n"
+open('/tmp/tft_deck.xml','w',encoding='utf-8').write(head+'<string name="title">예시 덱</string>\n<string name="units">'+escape(json.dumps(units,ensure_ascii=False))+'</string>\n</map>\n')
+open('/tmp/tft_pool.xml','w').write(head+'<int name="cfg_paneltimeout" value="0" />\n<boolean name="cfg_privacy_seen" value="true" />\n</map>\n')
+PY
   adb shell am force-stop $PKG
   adb shell "run-as $PKG mkdir -p shared_prefs"
-  adb shell "run-as $PKG sh -c 'cat > shared_prefs/tft_pool.xml'" < /tmp/tft_pool.xml
+  for f in tft_deck tft_pool; do adb shell "run-as $PKG sh -c 'cat > shared_prefs/$f.xml'" < /tmp/$f.xml; done
 }
 
 # tap the on-screen element whose text contains $1 (via a UI dump);
@@ -79,52 +64,81 @@ PY
   if [ -n "$xy" ]; then adb shell input tap $xy; else echo "not found: $1"; fi
 }
 
-# launch screen, portrait
-adb shell settings put system user_rotation 0
-prefs 0
-adb shell am start -n $MAIN
-sleep 4
-shot launch
-
-# find the floating sigil by its red ring (top-left area, above the HUD chips)
-# in a fresh screenshot, and tap its center
-tap_sigil(){
-  adb exec-out screencap -p > /tmp/s.png
+# tap the row holding text $1 near its right end, where the side list can't cover it
+tap_row(){
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
   local xy
-  xy=$(python3 - <<'PY'
-from PIL import Image
-im=Image.open('/tmp/s.png').convert('RGB'); w,h=im.size; px=im.load()
-xs=[];ys=[]
-for y in range(0,int(h*0.7),2):
-    for x in range(0,int(w*0.3),2):
-        r,g,b=px[x,y]
-        if r>150 and g<60 and b<70: xs.append(x); ys.append(y)
-if xs: print(sum(xs)//len(xs), sum(ys)//len(ys))
+  xy=$(python3 - "$1" <<'PY'
+import re,sys
+s=open('/tmp/ui.xml',encoding='utf-8').read()
+W=int(re.search(r'bounds="\[0,0\]\[(\d+),',s).group(1))
+for m in re.finditer(r'<node [^>]*>',s):
+    n=m.group(0)
+    if 'text="%s"'%sys.argv[1] in n:
+        b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+        print(W*8//10,(int(b.group(2))+int(b.group(4)))//2); break
 PY
 )
-  if [ -n "$xy" ]; then echo "sigil at $xy"; adb shell input tap $xy; else echo "sigil not found"; fi
+  if [ -n "$xy" ]; then adb shell input tap $xy; else echo "not found: $1"; fi
+}
+
+# The overlay is not in the UI dump, so find its parts in a fresh screenshot:
+# the first row is the only white block, the two buttons sit on the raised strip
+# below it. $1 = first | recipes | all
+tap_list(){
+  adb exec-out screencap -p > /tmp/s.png
+  local xy
+  xy=$(python3 - "$1" <<'PY'
+import sys
+from PIL import Image
+im=Image.open('/tmp/s.png').convert('RGB'); w,h=im.size; px=im.load()
+def box(c,x0,x1,y0,y1):
+    p=[(x,y) for y in range(y0,y1,3) for x in range(x0,x1,3) if all(abs(a-b)<4 for a,b in zip(px[x,y],c))]
+    return (min(q[0] for q in p),min(q[1] for q in p),max(q[0] for q in p),max(q[1] for q in p)) if len(p)>200 else None
+r=box((244,247,249),0,w//2,h//4,h)
+if r:
+    if sys.argv[1]=='first': print((r[0]+r[2])//2,(r[1]+r[3])//2)
+    else:
+        f=box((42,58,72),r[0],r[2],r[3]+10,h)
+        if f: print(f[0]+(f[2]-f[0])*(1 if sys.argv[1]=='recipes' else 3)//4,(f[1]+f[3])//2)
+PY
+)
+  if [ -n "$xy" ]; then echo "$1 at $xy"; adb shell input tap $xy; else echo "list not found: $1"; fi
 }
 
 python3 -m pip install -q pillow 2>/dev/null || true
+adb shell cmd locale set-app-locales $PKG --user 0 --locales ko-KR
 
-# overlay tabs, landscape like the game. Android Settings hides third-party
-# overlays and the home screen won't rotate, so: open the panel over the home
-# screen in portrait, then rotate with the app's own (dark) launch screen in
-# front as the backdrop — the overlay rebuilds the open panel for landscape.
-i=0
-for name in pool odds guide gold setup builds; do
-  adb shell settings put system user_rotation 0
-  prefs $i
-  adb shell am start -n $MAIN
-  sleep 4
-  tap_text "Start Overlay"          # starts the overlay, app goes to the background
-  sleep 4
-  tap_sigil                         # opens the panel on the tab saved in the prefs
-  sleep 2
-  adb shell settings put system user_rotation 1
-  adb shell am start -n $MAIN
-  sleep 5
-  shot "tab-$name"
-  i=$((i+1))
-done
+# the app itself, portrait
+adb shell settings put system user_rotation 0
+deck
+adb shell am start -n $MAIN
+sleep 5
+shot launch
+tap_text "내 덱"
+shot app-deck
+adb shell input keyevent KEYCODE_BACK
+sleep 1
+
+# The overlay, landscape like the game. The home screen won't rotate, so the
+# app's own plain trait page is the backdrop.
+tap_text "오버레이 시작"            # starts the overlay, app goes to the background
+sleep 4
+adb shell am start -n $MAIN
+sleep 2
+tap_row "특성"
+sleep 1
+adb shell settings put system user_rotation 1
+sleep 4
+shot list
+tap_list first
+shot card
+tap_list first                     # the same row again closes the card
+sleep 1
+tap_list recipes
+shot items
+tap_list all
+shot deck
+adb logcat -d -s AndroidRuntime:E | tail -40
 ls -la "$OUT"

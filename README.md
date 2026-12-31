@@ -2,9 +2,9 @@
 
 # ⦿ TFT SCRYER
 
-### ✦ Champion pool & reroll-odds overlay for TFT Mobile ✦
+### ✦ Your deck and item recipes beside TFT Mobile ✦
 
-*Track the pool, your odds, gold and opponents - without leaving the game.*
+*Pick your deck before the game. It stays beside the board while you play.*
 
 <br>
 
@@ -21,63 +21,29 @@
 
 ## ✦ What it does
 
-<table>
-<tr>
-<td width="33%" valign="top" align="center">
+**한국어**
 
-### ◇ Pool
-See how many copies of every champion are left and who's contesting them.
+- **옆 목록:** 게임 전에 고른 챔피언이 역할, 목표 별, 아이템과 함께 보드 옆에 떠 있습니다. 맨 윗줄을 끌면 옮길 수 있습니다.
+- **챔피언 카드:** 목록에서 이름을 누르면 아이템과 조합 재료, 적어 둔 메모가 나옵니다.
+- **아이템 조합표:** 가진 재료를 누르면 만들 수 있는 아이템만 남습니다. 세트 19 기준 55가지입니다.
+- **특성, 초반 운영, 배치:** 한국어로 정리한 참고 자료입니다.
+- **크기 조절:** 글씨와 목록, 창 크기를 바꿀 수 있습니다. 태블릿에서는 자동으로 더 크게 나옵니다.
 
-</td>
-<td width="33%" valign="top" align="center">
+**English**
 
-### ◇ Odds
-Your real chance to hit your carry on each roll at your level.
+- **Side list:** the champions you picked before the game, with role, target star and items, beside the board.
+- **Champion card:** tap a name for its items, their components and your own note.
+- **Item recipes:** tap the components you have to see only what they make.
+- **Traits, early game, positioning:** plain reference pages.
 
-</td>
-<td width="33%" valign="top" align="center">
-
-### ◇ Scan
-Reads your board, bench, shop, gold and level straight off the screen.
-
-</td>
-</tr>
-<tr>
-<td width="33%" valign="top" align="center">
-
-### ◇ Gold
-Interest, streaks and next-round income at a glance.
-
-</td>
-<td width="33%" valign="top" align="center">
-
-### ◇ Coach
-Comp to commit to, best items, and your next econ or roll move.
-
-</td>
-<td width="33%" valign="top" align="center">
-
-### ◇ Guides
-Augment tiers, meta builds and item chart for the current set.
-
-</td>
-</tr>
-</table>
+This version doesn't read the game's screen, track opponents or tap for you. [Riot's developer policy](https://developer.riotgames.com/docs/tft) doesn't allow that. The original app's code for it is still in the source, with no way to switch it on in the app.
 
 ## ✦ Screenshots
 
-<table>
-<tr>
-<td width="50%"><img src="docs/screenshots/tab-pool.png" alt="POOL tab: copies left, contest pressure and 2-star progress"><br><sub><b>POOL</b> — copies left, who's contesting, 2★ progress</sub></td>
-<td width="50%"><img src="docs/screenshots/tab-odds.png" alt="ODDS tab: real hit chance for your pinned carry"><br><sub><b>ODDS</b> — your real chance to hit your carry</sub></td>
-</tr>
-<tr>
-<td width="50%"><img src="docs/screenshots/tab-gold.png" alt="GOLD tab: interest, brackets and roll budget"><br><sub><b>GOLD</b> — interest, brackets and roll budget</sub></td>
-<td width="50%"><img src="docs/screenshots/tab-builds.png" alt="BUILDS tab: items for each champion"><br><sub><b>BUILDS</b> — items for every champion</sub></td>
-</tr>
-</table>
-
-<p align="center"><img src="docs/screenshots/launch.png" width="280" alt="TFT Scryer launch screen"></p>
+<p align="center"><img src="docs/screenshots/list.png" alt="The side list with a sample deck"><br><sub><b>옆 목록</b></sub></p>
+<p align="center"><img src="docs/screenshots/card.png" alt="A champion's card with items and recipes"><br><sub><b>챔피언 카드</b></sub></p>
+<p align="center"><img src="docs/screenshots/items.png" alt="Item recipes filtered by the components you have"><br><sub><b>아이템 조합표</b></sub></p>
+<p align="center"><img src="docs/screenshots/launch.png" width="280" alt="First screen"> <img src="docs/screenshots/app-deck.png" width="280" alt="Picking the deck"></p>
 
 ## ✦ Install
 
@@ -88,7 +54,7 @@ Augment tiers, meta builds and item chart for the current set.
 3. 받은 파일을 열고, 물어보면 **출처를 알 수 없는 앱 설치**를 허용합니다.
 4. Play 프로텍트 경고가 뜨면 **세부정보 더보기 → 무시하고 설치**를 누릅니다.
 5. 갤럭시에서 설치 자체가 막히면 **설정 → 보안 및 개인정보 보호 → 보안 위험 자동 차단**을 잠시 끄고 설치한 뒤, **반드시 다시 켭니다.**
-6. TFT Scryer를 열고 화면 안내대로 권한을 켠 다음 오버레이를 시작합니다.
+6. TFT Scryer를 열고 **다른 앱 위에 표시**를 켠 다음 **내 덱**에서 챔피언을 고르고 **오버레이 시작**을 누릅니다. 접근성 권한은 필요 없습니다.
 
 다음 버전부터는 지우지 않고 그대로 덮어 설치하면 됩니다. 설정과 기록도 남습니다.
 
@@ -98,7 +64,7 @@ Augment tiers, meta builds and item chart for the current set.
 2. Remove any earlier test build or the original TFT Scryer. This fork has its own app ID (`com.chosunengineering.tftoverlay`), so both would run side by side.
 3. Open the file and allow **install from unknown sources** if asked.
 4. If Play Protect warns about it, tap **Install anyway** (normal for apps outside the Play Store). On Samsung phones, **Auto Blocker** may have to be off during the install; turn it back on afterwards.
-5. Open TFT Scryer → **Start Overlay** → launch TFT. Tap the floating sigil to use it.
+5. Open TFT Scryer → **Start Overlay** → launch TFT. Your list appears beside the board; hold its top strip to move it.
 
 Every release is signed with the same key, so updates install over the top. The `tft-scryer-debug-apk` files under Actions are test builds: each one has a different signature and has to be uninstalled before the next.
 
